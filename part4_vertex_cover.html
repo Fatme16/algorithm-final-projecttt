@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Part 4: 2-Approximation for Vertex Cover</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111520;
+    --surface2: #171d2c;
+    --surface3: #1e2638;
+    --border: #2a3450;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --purple: #c084fc;
+    --pink: #f472b6;
+    --glow-blue: 0 0 20px rgba(56,189,248,0.3);
+    --glow-green: 0 0 20px rgba(74,222,128,0.3);
+    --glow-red: 0 0 20px rgba(248,113,113,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.1) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 15%, rgba(255,255,255,0.12) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 80%, rgba(255,255,255,0.08) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 100%);
+    pointer-events: none; z-index: 0;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0d1220 0%, #111827 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px;
+    display: flex; align-items: center; gap: 16px;
+    position: relative; z-index: 10;
+  }
+
+  .header-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--purple), var(--pink));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 0 20px rgba(192,132,252,0.35);
+    flex-shrink: 0;
+  }
+
+  .header-info h1 {
+    font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--purple), var(--pink));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .header-info p {
+    font-size: 0.78rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px;
+  }
+
+  .badge {
+    margin-left: auto;
+    background: linear-gradient(135deg, rgba(192,132,252,0.15), rgba(244,114,182,0.15));
+    border: 1px solid rgba(192,132,252,0.3);
+    padding: 5px 14px; border-radius: 20px;
+    font-size: 0.72rem; color: var(--purple); font-weight: 600; letter-spacing: 0.05em;
+  }
+
+  .main-layout {
+    display: flex; height: calc(100vh - 70px);
+    position: relative; z-index: 1;
+  }
+
+  .left-panel {
+    width: 420px; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 0;
+  }
+  .left-panel::-webkit-scrollbar { width: 4px; }
+  .left-panel::-webkit-scrollbar-track { background: var(--surface); }
+  .left-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+
+  .section-title {
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  textarea {
+    background: var(--surface3); border: 1px solid var(--border);
+    color: var(--text); padding: 8px 10px; border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+    width: 100%; resize: vertical; min-height: 72px; outline: none;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 2px rgba(192,132,252,0.15); }
+
+  .input-label {
+    font-size: 0.72rem; color: var(--muted); margin-bottom: 5px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .preset-btn {
+    background: var(--surface3); border: 1px solid var(--border);
+    color: var(--text); padding: 7px 4px; border-radius: 7px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+    cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .preset-btn:hover { background: var(--surface2); border-color: var(--purple); color: var(--purple); }
+  .preset-btn .pnum { font-weight: 700; font-size: 0.8rem; display: block; }
+  .preset-btn .plabel { font-size: 0.6rem; color: var(--muted); margin-top: 1px; display: block; }
+
+  .speed-row { display: flex; align-items: center; gap: 10px; }
+  .speed-label { font-size: 0.72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap; }
+  input[type="range"] { flex: 1; accent-color: var(--purple); cursor: pointer; }
+
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn {
+    flex: 1; min-width: 56px; padding: 9px 4px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface3); color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
+    cursor: pointer; transition: all 0.15s; text-align: center; font-weight: 600;
+  }
+  .btn:hover { background: var(--surface2); border-color: var(--purple); color: var(--purple); }
+  .btn.primary { background: linear-gradient(135deg,rgba(192,132,252,0.2),rgba(244,114,182,0.2)); border-color: var(--purple); color: var(--purple); }
+  .btn.primary:hover { background: linear-gradient(135deg,rgba(192,132,252,0.35),rgba(244,114,182,0.35)); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .step-counter {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;
+  }
+  .step-counter .sc-label { font-size: 0.7rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .step-counter .sc-val { font-size: 0.88rem; font-weight: 700; color: var(--purple); font-family: 'JetBrains Mono', monospace; }
+
+  .status-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    font-size: 0.65rem; font-weight: 700; letter-spacing: 0.1em;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .status-idle { background: rgba(100,116,139,0.2); color: var(--muted); border: 1px solid var(--border); }
+  .status-ready { background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); }
+  .status-playing { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+  .status-paused { background: rgba(251,191,36,0.15); color: var(--yellow); border: 1px solid rgba(251,191,36,0.3); }
+  .status-done { background: rgba(192,132,252,0.15); color: var(--purple); border: 1px solid rgba(192,132,252,0.3); }
+
+  .step-explain {
+    background: var(--surface3); border: 1px solid var(--border); border-left: 3px solid var(--purple);
+    border-radius: 8px; padding: 10px 12px;
+    font-size: 0.82rem; line-height: 1.55; color: var(--text); min-height: 60px;
+  }
+
+  /* Pseudocode */
+  .pseudo-block {
+    background: var(--surface3); border: 1px solid var(--border); border-radius: 8px;
+    overflow: hidden;
+  }
+  .pseudo-line {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 5px 10px; transition: background 0.2s;
+    cursor: pointer; position: relative;
+  }
+  .pseudo-line:hover { background: rgba(192,132,252,0.08); }
+  .pseudo-line.active { background: rgba(192,132,252,0.18); border-left: 3px solid var(--purple); }
+  .pseudo-line .ln { font-size: 0.65rem; color: var(--muted); font-family:'JetBrains Mono',monospace; min-width: 18px; margin-top: 2px; }
+  .pseudo-line .code { font-size: 0.75rem; font-family:'JetBrains Mono',monospace; color: var(--text); line-height: 1.5; }
+  .pseudo-line .tooltip {
+    display: none; position: absolute; left: 100%; top: 0; z-index: 99;
+    background: #1e2638; border: 1px solid var(--border); border-radius: 7px;
+    padding: 7px 11px; font-size: 0.74rem; color: var(--text); width: 220px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5); pointer-events: none;
+  }
+  .pseudo-line:hover .tooltip { display: block; }
+  .kw { color: var(--purple); font-weight: 700; }
+  .cm { color: var(--muted); font-style: italic; }
+
+  /* Stats cards */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .stat-card {
+    background: var(--surface3); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; text-align: center;
+  }
+  .stat-card .sv { font-size: 1.2rem; font-weight: 800; font-family:'JetBrains Mono',monospace; }
+  .stat-card .sl { font-size: 0.62rem; color: var(--muted); margin-top: 2px; }
+
+  /* History table */
+  .history-wrap { max-height: 170px; overflow-y: auto; border-radius: 8px; border: 1px solid var(--border); }
+  .history-wrap::-webkit-scrollbar { width: 3px; }
+  .history-wrap::-webkit-scrollbar-thumb { background: var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.71rem; }
+  table thead th { background: var(--surface2); color: var(--muted); padding: 5px 8px; text-align: left; font-family:'JetBrains Mono',monospace; position: sticky; top: 0; font-size: 0.64rem; }
+  table tbody tr { border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.1s; }
+  table tbody tr:hover { background: rgba(192,132,252,0.07); }
+  table tbody td { padding: 5px 8px; font-family:'JetBrains Mono',monospace; color: var(--muted); }
+  .highlight-row { animation: rowflash 0.6s ease; }
+  @keyframes rowflash { from { background: rgba(192,132,252,0.25); } to { background: transparent; } }
+
+  /* Tags */
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.65rem; font-weight: 700; font-family:'JetBrains Mono',monospace; }
+  .tag-green { background:rgba(74,222,128,0.15); color:var(--green); border:1px solid rgba(74,222,128,0.3); }
+  .tag-red { background:rgba(248,113,113,0.15); color:var(--red); border:1px solid rgba(248,113,113,0.3); }
+  .tag-yellow { background:rgba(251,191,36,0.15); color:var(--yellow); border:1px solid rgba(251,191,36,0.3); }
+  .tag-purple { background:rgba(192,132,252,0.15); color:var(--purple); border:1px solid rgba(192,132,252,0.3); }
+  .tag-orange { background:rgba(251,146,60,0.15); color:var(--orange); border:1px solid rgba(251,146,60,0.3); }
+
+  /* Collapsible overview */
+  .collapsible-header {
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; padding: 12px 16px; background: var(--surface2);
+    border-bottom: 1px solid var(--border); user-select: none;
+  }
+  .collapsible-header:hover { background: var(--surface3); }
+  .collapsible-header span { font-size: 0.75rem; font-weight: 700; color: var(--purple); letter-spacing: 0.05em; }
+  .collapsible-arrow { color: var(--muted); font-size: 0.75rem; transition: transform 0.2s; }
+  .collapsible-arrow.open { transform: rotate(180deg); }
+  .collapsible-body { padding: 14px 16px; background: var(--surface2); border-bottom: 1px solid var(--border); display: none; }
+  .collapsible-body.open { display: block; }
+  .concept-box {
+    background: rgba(192,132,252,0.08); border: 1px solid rgba(192,132,252,0.25);
+    border-radius: 8px; padding: 10px 12px; margin-top: 10px;
+    font-size: 0.78rem; line-height: 1.6;
+  }
+  .concept-box strong { color: var(--purple); }
+
+  /* Right panel */
+  .right-panel {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg); position: relative;
+  }
+
+  .viz-toolbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: var(--surface); flex-shrink: 0; flex-wrap: wrap;
+  }
+
+  .toolbar-label { font-size: 0.7rem; color: var(--muted); font-family:'JetBrains Mono',monospace; }
+  .toolbar-val { font-size: 0.78rem; font-weight: 700; font-family:'JetBrains Mono',monospace; color: var(--accent); margin-left: 4px; }
+
+  .viz-main { flex: 1; display: flex; gap: 0; overflow: hidden; }
+
+  #viz-svg {
+    flex: 1; display: block; min-width: 0;
+    background: radial-gradient(ellipse at 50% 50%, #121826 0%, var(--bg) 100%);
+  }
+
+  .right-sub {
+    width: 300px; flex-shrink: 0;
+    background: var(--surface); border-left: 1px solid var(--border);
+    overflow-y: auto; display: flex; flex-direction: column;
+  }
+  .right-sub::-webkit-scrollbar { width: 3px; }
+  .right-sub::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .legend-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 0.68rem; color: var(--muted); font-family:'JetBrains Mono',monospace; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .leg-line { width: 14px; height: 3px; flex-shrink: 0; border-radius: 2px; }
+
+  /* Draw mode */
+  #draw-hint {
+    display: none; background: rgba(251,191,36,0.1); border: 1px solid rgba(251,191,36,0.3);
+    border-radius: 7px; padding: 7px 10px; font-size: 0.72rem; color: var(--yellow);
+    font-family:'JetBrains Mono',monospace; margin-top: 6px;
+  }
+
+  /* Approx ratio bar */
+  .ratio-bar-wrap {
+    margin-top: 8px;
+    background: var(--surface3); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+  }
+  .ratio-bar-label { font-size: 0.7rem; color: var(--muted); margin-bottom: 6px; font-family:'JetBrains Mono',monospace; }
+  .ratio-bar-outer { width: 100%; height: 14px; background: var(--surface2); border-radius: 7px; overflow: hidden; }
+  .ratio-bar-inner { height: 100%; border-radius: 7px; transition: width 0.4s; background: linear-gradient(90deg, var(--green), var(--yellow), var(--red)); }
+  .ratio-bar-ticks { display: flex; justify-content: space-between; margin-top: 3px; font-size: 0.6rem; color: var(--muted); font-family:'JetBrains Mono',monospace; }
+
+  /* Cover list */
+  .cover-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .cover-chip {
+    background: rgba(192,132,252,0.15); border: 1px solid rgba(192,132,252,0.35);
+    border-radius: 12px; padding: 3px 10px; font-size: 0.7rem; font-family:'JetBrains Mono',monospace; color: var(--purple);
+  }
+
+  @media (max-width: 980px) {
+    .main-layout { flex-direction: column; height: auto; }
+    .left-panel { width: 100%; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .right-sub { width: 100%; height: 220px; border-left: none; border-top: 1px solid var(--border); }
+    .viz-main { flex-direction: column; }
+    #viz-svg { height: 350px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">🔗</div>
+  <div class="header-info">
+    <h1>Part 4: 2-Approximation for Vertex Cover</h1>
+    <p>APPROX-VERTEX-COVER · CLO-5 · Approximation Algorithms · CLRS §35.1</p>
+  </div>
+  <div class="badge">CLO-5 / 10</div>
+</header>
+
+<!-- COLLAPSIBLE OVERVIEW -->
+<div>
+  <div class="collapsible-header" onclick="toggleOverview()">
+    <span>📖 Algorithm Overview & Key Concepts</span>
+    <span class="collapsible-arrow" id="ov-arrow">▼</span>
+  </div>
+  <div class="collapsible-body" id="overview-body">
+    <p style="font-size:0.82rem;line-height:1.65;color:var(--text)">
+      A <strong style="color:var(--purple)">vertex cover</strong> of graph G is a set C ⊆ V such that for every edge (u,v), at least one of u or v is in C. Finding the <em>minimum</em> vertex cover is NP-hard. However, <strong style="color:var(--green)">APPROX-VERTEX-COVER</strong> gives a cover of size ≤ 2·OPT in polynomial time.
+    </p>
+    <div class="concept-box">
+      <strong>APPROX-VERTEX-COVER(G)</strong><br>
+      1. C ← ∅ &nbsp;&nbsp;&nbsp; <span style="color:var(--muted)">// empty cover</span><br>
+      2. E' ← E(G) &nbsp; <span style="color:var(--muted)">// copy of edges</span><br>
+      3. <strong>while</strong> E' ≠ ∅ <strong>do</strong><br>
+      4. &nbsp;&nbsp;&nbsp; pick any edge (u,v) ∈ E'<br>
+      5. &nbsp;&nbsp;&nbsp; C ← C ∪ {u, v}<br>
+      6. &nbsp;&nbsp;&nbsp; remove all edges incident to u or v from E'<br>
+      7. <strong>return</strong> C
+    </div>
+    <div class="concept-box" style="margin-top:8px; background:rgba(74,222,128,0.06); border-color:rgba(74,222,128,0.25)">
+      <strong style="color:var(--green)">Why 2-approximation?</strong><br>
+      The picked edges form a <strong style="color:var(--yellow)">maximal matching</strong> M. No two edges in M share an endpoint. Therefore any vertex cover must include ≥ 1 vertex from each edge in M, so |OPT| ≥ |M|. Our cover adds exactly 2 vertices per edge, so |C| = 2|M| ≤ 2·|OPT|.
+    </div>
+    <div class="concept-box" style="margin-top:8px; background:rgba(248,113,113,0.06); border-color:rgba(248,113,113,0.25)">
+      <strong style="color:var(--red)">Complexity:</strong> O(V + E) time · O(V) extra space · Approximation ratio: exactly 2 (tight).
+    </div>
+  </div>
+</div>
+
+<div class="main-layout">
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <!-- Graph Input -->
+    <div class="section">
+      <div class="section-title">Graph Input</div>
+      <div class="input-label">Edges (one per line: u v) — vertices are auto-detected</div>
+      <textarea id="edge-input" rows="5" spellcheck="false">0 1
+1 2
+2 3
+3 0
+1 3</textarea>
+      <div style="margin-top:6px;display:flex;gap:6px">
+        <button class="btn primary" onclick="buildGraph()" id="btn-build">Build Graph</button>
+        <button class="btn" onclick="toggleDrawMode()" id="draw-btn">✏ Draw Mode</button>
+      </div>
+      <div id="draw-hint">Click two nodes to add an edge. Click empty space to add a node. Press Esc to exit.</div>
+    </div>
+
+    <!-- Presets -->
+    <div class="section">
+      <div class="section-title">Preset Examples</div>
+      <div class="preset-grid">
+        <button class="preset-btn" onclick="loadPreset('square')">
+          <span class="pnum">C₄</span><span class="plabel">4-cycle</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('star')">
+          <span class="pnum">K₁₅</span><span class="plabel">star</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('bipartite')">
+          <span class="pnum">K₃₃</span><span class="plabel">bipartite</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('petersen')">
+          <span class="pnum">P</span><span class="plabel">Petersen</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('path')">
+          <span class="pnum">P₆</span><span class="plabel">path</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('clique')">
+          <span class="pnum">K₅</span><span class="plabel">clique</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Speed & Playback -->
+    <div class="section">
+      <div class="section-title">Playback</div>
+      <div class="speed-row" style="margin-bottom:10px">
+        <span class="speed-label">Speed:</span>
+        <input type="range" id="speed-slider" min="1" max="8" value="4">
+        <span class="speed-label" id="speed-val">1×</span>
+      </div>
+      <div class="step-counter">
+        <span class="sc-label">Step</span>
+        <span class="sc-val" id="step-display">0 / 0</span>
+        <span id="status-badge" class="status-badge status-idle">IDLE</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="buildSteps()" id="btn-run">▶ Build Steps</button>
+        <button class="btn" onclick="stepForward()" id="btn-step" disabled>Step →</button>
+        <button class="btn" onclick="playPause()" id="btn-play" disabled>Play ▶</button>
+        <button class="btn" onclick="resetViz()" id="btn-reset">↺ Reset</button>
+      </div>
+    </div>
+
+    <!-- Step Explanation -->
+    <div class="section">
+      <div class="section-title">Step Explanation</div>
+      <div class="step-explain" id="step-explain">Press "Build Steps" to run the approximation algorithm.</div>
+    </div>
+
+    <!-- Pseudocode -->
+    <div class="section">
+      <div class="section-title">Pseudocode</div>
+      <div class="pseudo-block" id="pseudo-block">
+        <div class="pseudo-line" id="pl-0" data-tip="Initialize the cover set to empty.">
+          <span class="ln">1</span><span class="code"><span class="kw">C</span> ← ∅</span>
+          <div class="tooltip">Initialize cover C as the empty set.</div>
+        </div>
+        <div class="pseudo-line" id="pl-1" data-tip="Copy edge set.">
+          <span class="ln">2</span><span class="code"><span class="kw">E'</span> ← E(G)</span>
+          <div class="tooltip">Make a working copy of all edges.</div>
+        </div>
+        <div class="pseudo-line" id="pl-2">
+          <span class="ln">3</span><span class="code"><span class="kw">while</span> E' ≠ ∅ <span class="kw">do</span></span>
+          <div class="tooltip">Repeat until no uncovered edges remain.</div>
+        </div>
+        <div class="pseudo-line" id="pl-3">
+          <span class="ln">4</span><span class="code">&nbsp;&nbsp;(u,v) ← <span class="kw">pick</span>(E')</span>
+          <div class="tooltip">Pick any remaining edge arbitrarily.</div>
+        </div>
+        <div class="pseudo-line" id="pl-4">
+          <span class="ln">5</span><span class="code">&nbsp;&nbsp;C ← C ∪ {u, v}</span>
+          <div class="tooltip">Add both endpoints to the cover.</div>
+        </div>
+        <div class="pseudo-line" id="pl-5">
+          <span class="ln">6</span><span class="code">&nbsp;&nbsp;<span class="kw">remove</span> all edges incident to u or v</span>
+          <div class="tooltip">Remove all edges touched by u or v from E'.</div>
+        </div>
+        <div class="pseudo-line" id="pl-6">
+          <span class="ln">7</span><span class="code"><span class="kw">return</span> C</span>
+          <div class="tooltip">Return the 2-approximation vertex cover.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="section">
+      <div class="section-title">Statistics</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="sv" id="cnt-cover" style="color:var(--purple)">0</div>
+          <div class="sl">Cover |C|</div>
+        </div>
+        <div class="stat-card">
+          <div class="sv" id="cnt-matching" style="color:var(--yellow)">0</div>
+          <div class="sl">Matching |M|</div>
+        </div>
+        <div class="stat-card">
+          <div class="sv" id="cnt-opt" style="color:var(--green)">—</div>
+          <div class="sl">OPT (exact)</div>
+        </div>
+      </div>
+      <div class="ratio-bar-wrap" id="ratio-section" style="display:none">
+        <div class="ratio-bar-label">Approximation ratio: <span id="ratio-val">—</span></div>
+        <div class="ratio-bar-outer"><div class="ratio-bar-inner" id="ratio-bar" style="width:50%"></div></div>
+        <div class="ratio-bar-ticks"><span>1.0</span><span>1.5</span><span>2.0</span></div>
+      </div>
+      <div style="margin-top:8px">
+        <div class="input-label" style="margin-bottom:4px">Vertices in cover C:</div>
+        <div class="cover-chips" id="cover-chips"></div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="section">
+      <div class="section-title">Step History</div>
+      <div class="history-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Action</th><th>Edge</th><th>Cover Size</th></tr></thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Worked Example -->
+    <div class="collapsible-header" onclick="toggleWorked()" style="border-top:1px solid var(--border)">
+      <span>📝 Worked Example (K₃,₃ bipartite)</span>
+      <span class="collapsible-arrow" id="we-arrow">▼</span>
+    </div>
+    <div class="collapsible-body" id="worked-body" style="border-bottom:none">
+      <p style="font-size:0.78rem;line-height:1.65;color:var(--text)">
+        K₃,₃ has 6 vertices (0,1,2 top; 3,4,5 bottom) and 9 edges. OPT = 3 (pick all of one side).<br><br>
+        <strong style="color:var(--yellow)">Round 1:</strong> Pick (0,3). Add {0,3}. Remove edges: (0,3),(0,4),(0,5),(1,3),(2,3).<br>
+        <strong style="color:var(--yellow)">Round 2:</strong> Pick (1,4). Add {1,4}. Remove edges: (1,4),(1,5).<br>
+        <strong style="color:var(--yellow)">Round 3:</strong> Pick (2,5). Add {2,5}. Remove (2,5). E'=∅.<br><br>
+        Result: C = {0,1,2,3,4,5} = 6 vertices. Ratio = 6/3 = <strong style="color:var(--red)">2.0</strong> — this is a <em>tight</em> worst-case example showing the 2-approximation bound is exact!
+      </p>
+    </div>
+
+  </div><!-- end left-panel -->
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="viz-toolbar">
+      <span class="toolbar-label">Phase:</span>
+      <span class="toolbar-val" id="phase-label">—</span>
+      <span style="margin-left:12px" class="toolbar-label">Selected edge:</span>
+      <span class="toolbar-val" id="edge-label">—</span>
+      <span style="margin-left:12px" class="toolbar-label">E' remaining:</span>
+      <span class="toolbar-val" id="eprime-label">—</span>
+    </div>
+
+    <div class="viz-main">
+      <svg id="viz-svg" viewBox="0 0 700 520" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" markerWidth="8" markerHeight="8" refX="8" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 Z" fill="#64748b"/>
+          </marker>
+          <filter id="glow-p">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glow-g">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g id="edge-layer"></g>
+        <g id="node-layer"></g>
+        <g id="label-layer"></g>
+      </svg>
+
+      <!-- Right sub-panel -->
+      <div class="right-sub">
+        <div class="legend-row">
+          <div class="leg-item"><div class="leg-dot" style="background:var(--muted);opacity:0.5"></div>Unvisited</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--yellow)"></div>Selected edge</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--purple)"></div>In cover C</div>
+          <div class="leg-item"><div class="leg-dot" style="background:var(--green)"></div>Done / OPT</div>
+          <div class="leg-item"><div class="leg-line" style="background:var(--yellow)"></div>Matching edge</div>
+          <div class="leg-item"><div class="leg-line" style="background:rgba(255,255,255,0.1)"></div>Removed edge</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Matching M formed</div>
+          <div id="matching-list" style="font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace;">
+            No matching edges yet.
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">2-Approx Proof</div>
+          <div style="font-size:0.75rem;line-height:1.6;color:var(--text)">
+            Matching edges picked: <span id="proof-m" style="color:var(--yellow);font-family:'JetBrains Mono',monospace">0</span><br>
+            |OPT| ≥ |M| = <span id="proof-m2" style="color:var(--yellow);font-family:'JetBrains Mono',monospace">0</span><br>
+            |C| = 2|M| = <span id="proof-c" style="color:var(--purple);font-family:'JetBrains Mono',monospace">0</span><br>
+            Ratio |C|/|OPT| ≤ <span id="proof-ratio" style="color:var(--green);font-weight:700;font-family:'JetBrains Mono',monospace">—</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">OPT Comparison</div>
+          <div id="opt-section" style="font-size:0.74rem;color:var(--muted);font-family:'JetBrains Mono',monospace">
+            Run the algorithm to compute OPT (exact, brute force for small graphs).
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Graph Info</div>
+          <div style="font-size:0.74rem;font-family:'JetBrains Mono',monospace;color:var(--muted)">
+            Vertices: <span id="info-v" style="color:var(--text)">0</span> &nbsp; Edges: <span id="info-e" style="color:var(--text)">0</span><br>
+            E' remaining: <span id="info-eprime" style="color:var(--text)">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// STATE
+// =====================================================================
+let vertices = [], edges = [], adjNodes = {};
+let steps = [], currentStep = -1;
+let playing = false, playTimer = null;
+let drawMode = false, drawFirst = null;
+let historyRows = [];
+
+const COLORS = ['#38bdf8','#4ade80','#f87171','#fbbf24','#c084fc','#fb923c','#f472b6','#818cf8','#2dd4bf','#a78bfa'];
+
+const SVG_W = 700, SVG_H = 520;
+const VRADIUS = 22;
+
+// =====================================================================
+// PRESETS
+// =====================================================================
+const PRESETS = {
+  square: {
+    vcount: 4,
+    edges: [[0,1],[1,2],[2,3],[3,0],[1,3]]
+  },
+  star: {
+    vcount: 6,
+    edges: [[0,1],[0,2],[0,3],[0,4],[0,5]]
+  },
+  bipartite: {
+    vcount: 6,
+    edges: [[0,3],[0,4],[0,5],[1,3],[1,4],[1,5],[2,3],[2,4],[2,5]]
+  },
+  petersen: {
+    vcount: 10,
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,5],[1,6],[2,7],[3,8],[4,9],[5,7],[7,9],[9,6],[6,8],[8,5]]
+  },
+  path: {
+    vcount: 6,
+    edges: [[0,1],[1,2],[2,3],[3,4],[4,5]]
+  },
+  clique: {
+    vcount: 5,
+    edges: [[0,1],[0,2],[0,3],[0,4],[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]
+  }
+};
+
+function loadPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  const lines = p.edges.map(e => e[0]+' '+e[1]);
+  document.getElementById('edge-input').value = lines.join('\n');
+  buildGraph();
+}
+
+// =====================================================================
+// GRAPH LAYOUT
+// =====================================================================
+function circleLayout(n, cx, cy, r) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (2*Math.PI*i/n) - Math.PI/2;
+    pts.push({ x: cx + r*Math.cos(a), y: cy + r*Math.sin(a) });
+  }
+  return pts;
+}
+
+function computeLayout(verts, edgeList) {
+  const n = verts.length;
+  // Force-directed layout using simple spring simulation
+  let pos = circleLayout(n, SVG_W/2, SVG_H/2, Math.min(SVG_W, SVG_H)*0.36);
+  // Build adj for spring
+  const adj = {};
+  verts.forEach(v => adj[v] = []);
+  edgeList.forEach(e => { adj[e[0]].push(e[1]); adj[e[1]].push(e[0]); });
+
+  for (let iter = 0; iter < 180; iter++) {
+    const forces = pos.map(() => ({fx:0, fy:0}));
+    // Repulsion
+    for (let i = 0; i < n; i++) {
+      for (let j = i+1; j < n; j++) {
+        const dx = pos[i].x - pos[j].x, dy = pos[i].y - pos[j].y;
+        const d = Math.sqrt(dx*dx+dy*dy) || 1;
+        const f = 4000/(d*d);
+        forces[i].fx += f*dx/d; forces[i].fy += f*dy/d;
+        forces[j].fx -= f*dx/d; forces[j].fy -= f*dy/d;
+      }
+    }
+    // Attraction
+    edgeList.forEach(([u,v]) => {
+      const iu = verts.indexOf(u), iv = verts.indexOf(v);
+      const dx = pos[iu].x-pos[iv].x, dy = pos[iu].y-pos[iv].y;
+      const d = Math.sqrt(dx*dx+dy*dy)||1;
+      const f = d/80;
+      forces[iu].fx -= f*dx/d; forces[iu].fy -= f*dy/d;
+      forces[iv].fx += f*dx/d; forces[iv].fy += f*dy/d;
+    });
+    // Center pull
+    pos.forEach((p,i) => {
+      forces[i].fx += (SVG_W/2 - p.x)*0.01;
+      forces[i].fy += (SVG_H/2 - p.y)*0.01;
+    });
+    const maxF = 30;
+    pos = pos.map((p,i) => ({
+      x: Math.max(VRADIUS+8, Math.min(SVG_W-VRADIUS-8, p.x + Math.max(-maxF, Math.min(maxF, forces[i].fx)))),
+      y: Math.max(VRADIUS+8, Math.min(SVG_H-VRADIUS-8, p.y + Math.max(-maxF, Math.min(maxF, forces[i].fy))))
+    }));
+  }
+  return pos;
+}
+
+// =====================================================================
+// BUILD GRAPH
+// =====================================================================
+function parseEdges() {
+  const lines = document.getElementById('edge-input').value.trim().split('\n');
+  const edgeSet = new Set();
+  const edgeList = [];
+  const vertSet = new Set();
+  lines.forEach(ln => {
+    const parts = ln.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      const u = parts[0], v = parts[1];
+      if (u !== v) {
+        vertSet.add(u); vertSet.add(v);
+        const key = [u,v].sort().join('|');
+        if (!edgeSet.has(key)) { edgeSet.add(key); edgeList.push([u,v]); }
+      }
+    }
+  });
+  return { verts: [...vertSet].sort(), edgeList };
+}
+
+function buildGraph() {
+  resetViz();
+  const { verts, edgeList } = parseEdges();
+  vertices = verts;
+  edges = edgeList.map((e,i) => ({id:i, u:e[0], v:e[1]}));
+  adjNodes = {};
+  vertices.forEach(v => adjNodes[v] = []);
+  edges.forEach(e => { adjNodes[e.u].push(e.v); adjNodes[e.v].push(e.u); });
+
+  // Layout
+  const pos = computeLayout(vertices, edgeList);
+  vertices.forEach((v,i) => { adjNodes[v]._pos = pos[i]; });
+
+  document.getElementById('info-v').textContent = vertices.length;
+  document.getElementById('info-e').textContent = edges.length;
+  document.getElementById('info-eprime').textContent = edges.length;
+  document.getElementById('eprime-label').textContent = edges.length;
+  document.getElementById('phase-label').textContent = 'Ready';
+
+  renderGraph({ cover: new Set(), matchEdges: new Set(), selectedEdge: null, removedEdges: new Set() });
+  setStatus('ready');
+  document.getElementById('btn-run').disabled = false;
+  document.getElementById('step-explain').textContent = 'Graph built. Press "Build Steps" to run APPROX-VERTEX-COVER.';
+}
+
+// =====================================================================
+// ALGORITHM STEPS GENERATION
+// =====================================================================
+function buildSteps() {
+  if (!vertices.length) { buildGraph(); return; }
+  resetStepOnly();
+  steps = [];
+
+  // Step 0: init
+  steps.push({ type:'init', cover: new Set(), matchEdges: new Set(), removedEdges: new Set(),
+    selectedEdge: null, pseudo: [0,1],
+    explain: 'Initialize: C ← ∅, E\' ← E(G). Cover is empty, all edges are active.',
+    phase: 'Init', eprime: edges.length });
+
+  let C = new Set();
+  let matchEdgeIds = new Set();
+  let removedIds = new Set();
+  let E_prime = edges.map(e => e.id);
+
+  // Step 1: check while loop
+  steps.push({ type:'check', cover: new Set(C), matchEdges: new Set(matchEdgeIds),
+    removedEdges: new Set(removedIds), selectedEdge: null, pseudo: [2],
+    explain: `Check: E' = {${E_prime.length} edges}. E' is non-empty → enter loop.`,
+    phase: 'Loop Check', eprime: E_prime.length });
+
+  while (E_prime.length > 0) {
+    // Pick first edge
+    const eid = E_prime[0];
+    const e = edges[eid];
+
+    steps.push({ type:'pick', cover: new Set(C), matchEdges: new Set(matchEdgeIds),
+      removedEdges: new Set(removedIds), selectedEdge: eid, pseudo: [3],
+      explain: `Pick edge (${e.u}, ${e.v}) from E'. This becomes the next matching edge.`,
+      phase: 'Pick Edge', eprime: E_prime.length });
+
+    steps.push({ type:'add', cover: new Set(C), matchEdges: new Set(matchEdgeIds),
+      removedEdges: new Set(removedIds), selectedEdge: eid, pseudo: [4],
+      explain: `Add both endpoints to cover: C ← C ∪ {${e.u}, ${e.v}}. |C| = ${C.size + 2}.`,
+      phase: 'Add to Cover', eprime: E_prime.length });
+
+    C.add(e.u); C.add(e.v);
+    matchEdgeIds.add(eid);
+
+    // Remove incident edges
+    const toRemove = E_prime.filter(id => {
+      const ee = edges[id];
+      return ee.u===e.u || ee.v===e.u || ee.u===e.v || ee.v===e.v;
+    });
+    toRemove.forEach(id => removedIds.add(id));
+    E_prime = E_prime.filter(id => !toRemove.includes(id));
+
+    steps.push({ type:'remove', cover: new Set(C), matchEdges: new Set(matchEdgeIds),
+      removedEdges: new Set(removedIds), selectedEdge: eid, pseudo: [5],
+      explain: `Remove all edges incident to ${e.u} or ${e.v}: removed ${toRemove.length} edge(s). E' now has ${E_prime.length} edge(s) left.`,
+      phase: 'Remove Incident', eprime: E_prime.length });
+
+    if (E_prime.length > 0) {
+      steps.push({ type:'check', cover: new Set(C), matchEdges: new Set(matchEdgeIds),
+        removedEdges: new Set(removedIds), selectedEdge: null, pseudo: [2],
+        explain: `Check: E' has ${E_prime.length} edge(s) remaining. Continue loop.`,
+        phase: 'Loop Check', eprime: E_prime.length });
+    }
+  }
+
+  // Compute OPT (brute force for small graphs)
+  let optSize = null;
+  if (vertices.length <= 20) {
+    optSize = computeOPT();
+  }
+
+  steps.push({ type:'done', cover: new Set(C), matchEdges: new Set(matchEdgeIds),
+    removedEdges: new Set(removedIds), selectedEdge: null, pseudo: [6],
+    explain: `Done! Return C = {${[...C].join(', ')}}. |C| = ${C.size}, |M| = ${matchEdgeIds.size}${optSize!==null?' OPT='+optSize+', ratio='+((C.size/optSize).toFixed(2)):''}`,
+    phase: 'Done', eprime: 0, optSize });
+
+  document.getElementById('step-display').textContent = `0 / ${steps.length}`;
+  document.getElementById('btn-step').disabled = false;
+  document.getElementById('btn-play').disabled = false;
+  document.getElementById('btn-run').disabled = true;
+  setStatus('ready');
+  renderStep(0, false);
+}
+
+// =====================================================================
+// OPT (brute force, only for V ≤ 20)
+// =====================================================================
+function computeOPT() {
+  const n = vertices.length;
+  if (n > 20) return null;
+  for (let size = 0; size <= n; size++) {
+    if (checkCoverExists(size)) return size;
+  }
+  return n;
+}
+
+function checkCoverExists(k) {
+  const n = vertices.length;
+  if (k > n) return false;
+  // Enumerate all C(n,k) subsets
+  function* comb(arr, k) {
+    if (k===0) { yield []; return; }
+    for (let i=0;i<arr.length;i++) {
+      for (const rest of comb(arr.slice(i+1),k-1)) yield [arr[i],...rest];
+    }
+  }
+  for (const subset of comb(vertices, k)) {
+    const S = new Set(subset);
+    if (edges.every(e => S.has(e.u) || S.has(e.v))) return true;
+  }
+  return false;
+}
+
+// =====================================================================
+// RENDER
+// =====================================================================
+function svgEl(tag, attrs={}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  Object.entries(attrs).forEach(([k,v]) => el.setAttribute(k,v));
+  return el;
+}
+
+function vpos(v) { return adjNodes[v]._pos || {x:SVG_W/2, y:SVG_H/2}; }
+
+function renderGraph(state) {
+  const eLayer = document.getElementById('edge-layer');
+  const nLayer = document.getElementById('node-layer');
+  const lLayer = document.getElementById('label-layer');
+  eLayer.innerHTML = ''; nLayer.innerHTML = ''; lLayer.innerHTML = '';
+
+  // Draw edges
+  edges.forEach(e => {
+    const pu = vpos(e.u), pv = vpos(e.v);
+    const removed = state.removedEdges.has(e.id);
+    const selected = state.selectedEdge === e.id;
+    const inMatch = state.matchEdges.has(e.id);
+
+    const line = svgEl('line', {
+      x1: pu.x, y1: pu.y, x2: pv.x, y2: pv.y,
+      stroke: selected ? '#fbbf24' : inMatch ? 'rgba(251,191,36,0.5)' : removed ? 'rgba(255,255,255,0.06)' : 'rgba(100,116,139,0.55)',
+      'stroke-width': selected ? 4 : inMatch ? 2.5 : 1.5,
+      'stroke-dasharray': removed ? '5,4' : 'none',
+      opacity: removed ? 0.3 : 1
+    });
+    if (selected) line.style.filter = 'drop-shadow(0 0 6px #fbbf24)';
+    eLayer.appendChild(line);
+  });
+
+  // Draw nodes
+  vertices.forEach(v => {
+    const p = vpos(v);
+    const inCover = state.cover.has(v);
+    const isU = state.selectedEdge !== null && (edges[state.selectedEdge]?.u === v || edges[state.selectedEdge]?.v === v);
+
+    const circle = svgEl('circle', {
+      cx: p.x, cy: p.y, r: VRADIUS,
+      fill: inCover ? (isU ? 'rgba(244,114,182,0.85)' : 'rgba(192,132,252,0.75)') : 'rgba(30,38,56,0.95)',
+      stroke: isU ? '#f472b6' : inCover ? '#c084fc' : '#2a3450',
+      'stroke-width': isU ? 3 : inCover ? 2.5 : 1.5
+    });
+    if (inCover) circle.style.filter = 'drop-shadow(0 0 8px rgba(192,132,252,0.7))';
+    nLayer.appendChild(circle);
+
+    const label = svgEl('text', {
+      x: p.x, y: p.y + 5,
+      'text-anchor': 'middle', 'font-family': 'JetBrains Mono, monospace',
+      'font-size': 13, 'font-weight': '700',
+      fill: inCover ? '#fff' : '#94a3b8'
+    });
+    label.textContent = v;
+    lLayer.appendChild(label);
+  });
+}
+
+// =====================================================================
+// RENDER STEP
+// =====================================================================
+function renderStep(idx, fromHistory) {
+  if (!steps.length) return;
+  idx = Math.max(0, Math.min(steps.length-1, idx));
+  currentStep = idx;
+  const s = steps[idx];
+
+  renderGraph(s);
+
+  // Pseudocode highlight
+  for (let i=0;i<7;i++) { const el=document.getElementById('pl-'+i); if(el) el.classList.remove('active'); }
+  (s.pseudo||[]).forEach(i => { const el=document.getElementById('pl-'+i); if(el) el.classList.add('active'); });
+
+  // Explain
+  document.getElementById('step-explain').textContent = s.explain || '';
+  document.getElementById('step-display').textContent = `${idx+1} / ${steps.length}`;
+
+  // Toolbar
+  document.getElementById('phase-label').textContent = s.phase || '—';
+  document.getElementById('edge-label').textContent = s.selectedEdge !== null ? `(${edges[s.selectedEdge].u}, ${edges[s.selectedEdge].v})` : '—';
+  document.getElementById('eprime-label').textContent = s.eprime !== undefined ? s.eprime : '—';
+  document.getElementById('info-eprime').textContent = s.eprime !== undefined ? s.eprime : '—';
+
+  // Stats
+  const coverSize = s.cover.size;
+  const mSize = s.matchEdges.size;
+  document.getElementById('cnt-cover').textContent = coverSize;
+  document.getElementById('cnt-matching').textContent = mSize;
+
+  // Proof panel
+  document.getElementById('proof-m').textContent = mSize;
+  document.getElementById('proof-m2').textContent = mSize;
+  document.getElementById('proof-c').textContent = coverSize;
+
+  // Cover chips
+  const chips = document.getElementById('cover-chips');
+  if (s.cover.size > 0) {
+    chips.innerHTML = [...s.cover].map(v => `<span class="cover-chip">${v}</span>`).join('');
+  } else {
+    chips.innerHTML = '<span style="font-size:0.72rem;color:var(--muted);font-family:\'JetBrains Mono\',monospace">∅</span>';
+  }
+
+  // Matching list
+  const ml = document.getElementById('matching-list');
+  if (s.matchEdges.size > 0) {
+    ml.innerHTML = [...s.matchEdges].map(id => {
+      const e = edges[id];
+      return `<span style="color:var(--yellow)">(${e.u}, ${e.v})</span>`;
+    }).join(' &nbsp; ');
+  } else {
+    ml.textContent = 'No matching edges yet.';
+  }
+
+  // OPT & ratio
+  if (s.type === 'done' && s.optSize !== undefined && s.optSize !== null) {
+    const opt = s.optSize;
+    document.getElementById('cnt-opt').textContent = opt;
+    const ratio = opt > 0 ? coverSize/opt : 1;
+    document.getElementById('proof-ratio').textContent = ratio.toFixed(2);
+    document.getElementById('ratio-section').style.display = 'block';
+    document.getElementById('ratio-val').textContent = ratio.toFixed(2);
+    const pct = Math.min(100, ((ratio-1)*100));
+    document.getElementById('ratio-bar').style.width = pct + '%';
+    document.getElementById('opt-section').innerHTML =
+      `|C| = <span style="color:var(--purple)">${coverSize}</span> &nbsp; OPT = <span style="color:var(--green)">${opt}</span><br>Ratio = ${coverSize}/${opt} = <span style="color:var(--red);font-weight:700">${ratio.toFixed(2)}</span><br><span style="color:var(--muted);font-size:0.68rem">${ratio.toFixed(2)} ≤ 2 ✓</span>`;
+  } else if (s.type !== 'done') {
+    document.getElementById('proof-ratio').textContent = '≤ 2';
+  }
+
+  if (s.type === 'done') { stopPlay(); setStatus('done'); }
+
+  if (!fromHistory) addHistoryRow(idx, s);
+}
+
+function addHistoryRow(idx, s) {
+  const tbody = document.getElementById('history-tbody');
+  const rowNum = historyRows.length + 1;
+  const typeColor = {init:'var(--accent)',check:'var(--muted)',pick:'var(--yellow)',add:'var(--purple)',remove:'var(--orange)',done:'var(--green)'};
+  const color = typeColor[s.type] || 'var(--muted)';
+  const tr = document.createElement('tr');
+  tr.className = 'highlight-row';
+  const edgeStr = s.selectedEdge !== null ? `(${edges[s.selectedEdge].u},${edges[s.selectedEdge].v})` : '—';
+  tr.innerHTML = `<td style="color:var(--muted)">${rowNum}</td>
+    <td style="color:${color};font-weight:700">${(s.type||'').toUpperCase()}</td>
+    <td style="color:var(--text)">${edgeStr}</td>
+    <td style="color:var(--purple)">${s.cover.size}</td>`;
+  tr.addEventListener('click', () => { stopPlay(); renderStep(idx, true); setStatus('paused'); });
+  setTimeout(() => tr.classList.remove('highlight-row'), 700);
+  historyRows.push(tr);
+  tbody.appendChild(tr);
+  tr.scrollIntoView({ block:'nearest' });
+}
+
+// =====================================================================
+// PLAYBACK
+// =====================================================================
+function stepForward() {
+  if (currentStep < steps.length-1) { renderStep(currentStep+1, false); setStatus('paused'); }
+}
+
+function getDelay() {
+  const val = parseInt(document.getElementById('speed-slider').value);
+  return [4000,2000,1200,800,500,300,150,80][val-1] || 800;
+}
+
+function playPause() {
+  if (playing) {
+    stopPlay(); setStatus('paused');
+    document.getElementById('btn-play').textContent = 'Play ▶';
+  } else {
+    if (currentStep >= steps.length-1) resetStepOnly();
+    playing = true; setStatus('playing');
+    document.getElementById('btn-play').textContent = 'Pause ⏸';
+    scheduleNext();
+  }
+}
+
+function scheduleNext() {
+  if (!playing) return;
+  if (currentStep >= steps.length-1) { stopPlay(); setStatus('done'); return; }
+  playTimer = setTimeout(() => { renderStep(currentStep+1, false); scheduleNext(); }, getDelay());
+}
+
+function stopPlay() {
+  playing = false; clearTimeout(playTimer);
+  document.getElementById('btn-play').textContent = 'Play ▶';
+}
+
+function resetStepOnly() {
+  currentStep = -1; historyRows.length = 0;
+  document.getElementById('history-tbody').innerHTML = '';
+  document.getElementById('cnt-cover').textContent = '0';
+  document.getElementById('cnt-matching').textContent = '0';
+  document.getElementById('cnt-opt').textContent = '—';
+  document.getElementById('cover-chips').innerHTML = '';
+  document.getElementById('matching-list').textContent = 'No matching edges yet.';
+  document.getElementById('ratio-section').style.display = 'none';
+  document.getElementById('opt-section').textContent = 'Run the algorithm to compute OPT.';
+  document.getElementById('proof-m').textContent = '0';
+  document.getElementById('proof-m2').textContent = '0';
+  document.getElementById('proof-c').textContent = '0';
+  document.getElementById('proof-ratio').textContent = '—';
+}
+
+function resetViz() {
+  stopPlay(); steps = []; resetStepOnly();
+  document.getElementById('step-display').textContent = '0 / 0';
+  document.getElementById('step-explain').textContent = 'Press "Build Steps" to run the approximation algorithm.';
+  setStatus('idle');
+  document.getElementById('btn-step').disabled = true;
+  document.getElementById('btn-play').disabled = true;
+  document.getElementById('btn-run').disabled = false;
+  document.getElementById('phase-label').textContent = '—';
+  document.getElementById('edge-label').textContent = '—';
+  document.getElementById('eprime-label').textContent = '—';
+  for (let i=0;i<7;i++) { const el=document.getElementById('pl-'+i); if(el) el.classList.remove('active'); }
+  // Redraw current graph if available
+  if (vertices.length) {
+    renderGraph({ cover:new Set(), matchEdges:new Set(), removedEdges:new Set(), selectedEdge:null });
+  } else {
+    document.getElementById('edge-layer').innerHTML = '';
+    document.getElementById('node-layer').innerHTML = '';
+    document.getElementById('label-layer').innerHTML = '';
+  }
+}
+
+function setStatus(s) {
+  const badge = document.getElementById('status-badge');
+  badge.className = 'status-badge status-'+s;
+  badge.textContent = s.toUpperCase();
+}
+
+// =====================================================================
+// SPEED SLIDER
+// =====================================================================
+document.getElementById('speed-slider').addEventListener('input', function() {
+  const speeds = [0.25,0.5,0.75,1,1.5,2,3,4];
+  document.getElementById('speed-val').textContent = speeds[this.value-1]+'×';
+});
+
+// =====================================================================
+// DRAW MODE
+// =====================================================================
+function toggleDrawMode() {
+  drawMode = !drawMode;
+  const btn = document.getElementById('draw-btn');
+  const hint = document.getElementById('draw-hint');
+  if (drawMode) {
+    btn.textContent = '✖ Exit Draw';
+    btn.style.borderColor = 'var(--yellow)';
+    btn.style.color = 'var(--yellow)';
+    hint.style.display = 'block';
+  } else {
+    btn.textContent = '✏ Draw Mode';
+    btn.style.borderColor = '';
+    btn.style.color = '';
+    hint.style.display = 'none';
+    drawFirst = null;
+    // Sync textarea
+    if (vertices.length) {
+      document.getElementById('edge-input').value = edges.map(e=>e.u+' '+e.v).join('\n');
+    }
+  }
+}
+
+document.getElementById('viz-svg').addEventListener('click', function(e) {
+  if (!drawMode) return;
+  const rect = this.getBoundingClientRect();
+  const scaleX = SVG_W/rect.width, scaleY = SVG_H/rect.height;
+  const sx = (e.clientX-rect.left)*scaleX, sy = (e.clientY-rect.top)*scaleY;
+
+  // Check if clicked near an existing node
+  const clicked = vertices.find(v => {
+    const p = vpos(v);
+    return Math.hypot(p.x-sx, p.y-sy) < VRADIUS+6;
+  });
+
+  if (clicked) {
+    if (!drawFirst) {
+      drawFirst = clicked;
+      renderGraph({ cover:new Set(), matchEdges:new Set(), removedEdges:new Set(), selectedEdge:null });
+      // Highlight the first node
+      const p = vpos(clicked);
+      const highlight = svgEl('circle', {cx:p.x, cy:p.y, r:VRADIUS+4, fill:'none', stroke:'#fbbf24','stroke-width':2.5, id:'draw-sel'});
+      document.getElementById('node-layer').appendChild(highlight);
+    } else {
+      if (clicked !== drawFirst) {
+        const key = [drawFirst,clicked].sort().join('|');
+        const exists = edges.some(e=>[e.u,e.v].sort().join('|')===key);
+        if (!exists) {
+          const newEdge = {id:edges.length, u:drawFirst, v:clicked};
+          edges.push(newEdge);
+          adjNodes[drawFirst].push(clicked);
+          adjNodes[clicked].push(drawFirst);
+          document.getElementById('info-e').textContent = edges.length;
+          document.getElementById('info-eprime').textContent = edges.length;
+        }
+      }
+      drawFirst = null;
+      renderGraph({ cover:new Set(), matchEdges:new Set(), removedEdges:new Set(), selectedEdge:null });
+    }
+  } else {
+    // Add new node
+    const newId = String(vertices.length);
+    vertices.push(newId);
+    adjNodes[newId] = [];
+    adjNodes[newId]._pos = {x:sx, y:sy};
+    document.getElementById('info-v').textContent = vertices.length;
+    drawFirst = null;
+    renderGraph({ cover:new Set(), matchEdges:new Set(), removedEdges:new Set(), selectedEdge:null });
+  }
+});
+
+document.addEventListener('keydown', e => { if (e.key==='Escape' && drawMode) toggleDrawMode(); });
+
+// =====================================================================
+// COLLAPSIBLE
+// =====================================================================
+function toggleOverview() {
+  const body = document.getElementById('overview-body');
+  const arrow = document.getElementById('ov-arrow');
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+function toggleWorked() {
+  const body = document.getElementById('worked-body');
+  const arrow = document.getElementById('we-arrow');
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+// =====================================================================
+// INIT
+// =====================================================================
+loadPreset('square');
+</script>
+</body>
+</html>

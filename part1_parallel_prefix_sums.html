@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Part 1: Parallel Prefix Sums (Scan)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111520;
+    --surface2: #171d2c;
+    --surface3: #1e2638;
+    --border: #2a3450;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --purple: #c084fc;
+    --pink: #f472b6;
+    --glow-blue: 0 0 20px rgba(56,189,248,0.3);
+    --glow-green: 0 0 20px rgba(74,222,128,0.3);
+    --glow-purple: 0 0 20px rgba(192,132,252,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.1) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 15%, rgba(255,255,255,0.12) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 80%, rgba(255,255,255,0.08) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0d1220 0%, #111827 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    z-index: 10;
+  }
+
+  .header-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--purple), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: var(--glow-purple);
+    flex-shrink: 0;
+  }
+
+  .header-info h1 {
+    font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--purple), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .header-info p {
+    font-size: 0.78rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px;
+  }
+
+  .badge {
+    margin-left: auto;
+    background: linear-gradient(135deg, rgba(192,132,252,0.15), rgba(129,140,248,0.15));
+    border: 1px solid rgba(192,132,252,0.3);
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    color: var(--purple);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .main-layout {
+    display: flex;
+    height: calc(100vh - 70px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    width: 420px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .left-panel::-webkit-scrollbar { width: 4px; }
+  .left-panel::-webkit-scrollbar-track { background: var(--surface); }
+  .left-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .input-label {
+    font-size: 0.75rem; color: var(--muted); margin-bottom: 5px; font-family: 'JetBrains Mono', monospace;
+  }
+
+  input[type="text"] {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    margin-bottom: 8px;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 2px rgba(192,132,252,0.15);
+  }
+
+  .mode-row {
+    display: flex; gap: 6px; margin-bottom: 8px;
+  }
+
+  .mode-btn {
+    flex: 1;
+    padding: 7px 6px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface3);
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .mode-btn.active {
+    background: linear-gradient(135deg, rgba(192,132,252,0.2), rgba(129,140,248,0.2));
+    border-color: var(--purple);
+    color: var(--purple);
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .preset-btn {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 6px;
+    border-radius: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .preset-btn:hover {
+    background: var(--surface2);
+    border-color: var(--purple);
+    color: var(--purple);
+  }
+
+  .preset-btn .plabel { font-weight: 700; font-size: 0.78rem; display: block; }
+  .preset-btn .psub { font-size: 0.62rem; color: var(--muted); margin-top: 1px; display: block; }
+
+  .speed-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .speed-label {
+    font-size: 0.75rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--purple);
+    cursor: pointer;
+  }
+
+  .speed-val {
+    font-size: 0.75rem; color: var(--purple); font-family: 'JetBrains Mono', monospace; min-width: 32px;
+  }
+
+  .btn-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+
+  .ctrl-btn {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 4px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .ctrl-btn:hover { background: var(--surface2); border-color: var(--purple); }
+  .ctrl-btn.primary { background: linear-gradient(135deg, rgba(192,132,252,0.25), rgba(129,140,248,0.25)); border-color: var(--purple); color: var(--purple); }
+  .ctrl-btn.active { background: linear-gradient(135deg, rgba(74,222,128,0.2), rgba(56,189,248,0.1)); border-color: var(--green); color: var(--green); }
+  .ctrl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .status-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .status-pill {
+    padding: 3px 10px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;
+  }
+  .status-pill.idle { background: rgba(100,116,139,0.2); color: var(--muted); border: 1px solid var(--border); }
+  .status-pill.ready { background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); }
+  .status-pill.playing { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+  .status-pill.paused { background: rgba(251,191,36,0.15); color: var(--yellow); border: 1px solid rgba(251,191,36,0.3); }
+  .status-pill.done { background: rgba(192,132,252,0.15); color: var(--purple); border: 1px solid rgba(192,132,252,0.3); }
+
+  .step-counter {
+    font-size: 0.75rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-left: auto;
+  }
+
+  /* STATS */
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  }
+
+  .stat-card {
+    background: var(--surface3); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+  }
+
+  .stat-card .s-label { font-size: 0.62rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+  .stat-card .s-val { font-size: 1.15rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; color: var(--purple); margin-top: 2px; }
+
+  /* PSEUDOCODE */
+  .pseudo-block {
+    background: var(--surface3); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; line-height: 1.6;
+  }
+
+  .pseudo-line {
+    padding: 2px 6px; border-radius: 4px; cursor: pointer; transition: background 0.1s;
+    display: flex; gap: 8px; align-items: flex-start;
+    position: relative;
+  }
+
+  .pseudo-line:hover { background: var(--surface2); }
+  .pseudo-line.active { background: rgba(192,132,252,0.2); border-left: 2px solid var(--purple); }
+  .pseudo-line .ln { color: var(--muted); min-width: 18px; flex-shrink: 0; user-select: none; }
+  .pseudo-line .code { color: var(--text); }
+  .pseudo-line .kw { color: var(--purple); }
+  .pseudo-line .fn { color: var(--accent2); }
+  .pseudo-line .cm { color: var(--muted); font-style: italic; }
+  .pseudo-line .num { color: var(--yellow); }
+
+  .tooltip-box {
+    display: none;
+    position: absolute;
+    left: 100%;
+    top: 0;
+    margin-left: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--purple);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.72rem;
+    color: var(--text);
+    width: 220px;
+    z-index: 100;
+    pointer-events: none;
+    line-height: 1.5;
+  }
+
+  .pseudo-line:hover .tooltip-box { display: block; }
+
+  /* STEP EXPLANATION */
+  .step-explain {
+    background: linear-gradient(135deg, rgba(192,132,252,0.08), rgba(129,140,248,0.08));
+    border: 1px solid rgba(192,132,252,0.2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text);
+    min-height: 50px;
+  }
+
+  /* HISTORY TABLE */
+  .history-wrap {
+    max-height: 180px; overflow-y: auto;
+  }
+
+  .history-wrap::-webkit-scrollbar { width: 3px; }
+  .history-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+  }
+
+  th {
+    background: var(--surface3);
+    color: var(--muted);
+    padding: 5px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  td {
+    padding: 5px 8px;
+    border-bottom: 1px solid rgba(42,52,80,0.5);
+    color: var(--text);
+  }
+
+  tr:hover td { background: var(--surface3); cursor: pointer; }
+  tr.current-row td { background: rgba(192,132,252,0.1); }
+
+  /* OVERVIEW / COLLAPSIBLE */
+  .collapsible-header {
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; user-select: none;
+  }
+
+  .collapsible-header .chevron {
+    color: var(--muted); font-size: 0.85rem; transition: transform 0.2s;
+  }
+
+  .collapsible-header.open .chevron { transform: rotate(180deg); }
+
+  .collapsible-body {
+    display: none; margin-top: 10px;
+  }
+
+  .collapsible-body.open { display: block; }
+
+  .concept-box {
+    background: linear-gradient(135deg, rgba(192,132,252,0.08), rgba(129,140,248,0.05));
+    border-left: 3px solid var(--purple);
+    border-radius: 0 8px 8px 0;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  .concept-box strong { color: var(--purple); }
+
+  .worked-example {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    line-height: 1.7;
+  }
+
+  .worked-example .we-label { color: var(--accent); font-weight: 700; display: block; margin-bottom: 4px; }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .viz-header {
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+  }
+
+  .viz-title {
+    font-size: 0.78rem; font-weight: 700; color: var(--text); letter-spacing: 0.04em;
+  }
+
+  .legend {
+    display: flex; gap: 12px; flex-wrap: wrap; margin-left: auto;
+  }
+
+  .legend-item {
+    display: flex; align-items: center; gap: 5px; font-size: 0.68rem; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 3px;
+  }
+
+  .viz-canvas {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+  }
+
+  svg {
+    overflow: visible;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 980px) {
+    .main-layout { flex-direction: column; height: auto; }
+    .left-panel { width: 100%; max-height: 60vh; }
+    .right-panel { min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">∑‖</div>
+  <div class="header-info">
+    <h1>Part 1: Parallel Prefix Sums (Scan)</h1>
+    <p>CLO-2 · Parallel Algorithms · Hillis-Steele &amp; Blelloch Work-Efficient Scan</p>
+  </div>
+  <div class="badge">BSD 404 · ALG II</div>
+</header>
+
+<div class="main-layout">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <!-- INPUT -->
+    <div class="section">
+      <div class="section-title">Input Array</div>
+      <div class="input-label">Values (comma-separated, up to 16 integers):</div>
+      <input type="text" id="inputArr" value="3, 1, 4, 1, 5, 9, 2, 6" placeholder="e.g. 3, 1, 4, 1, 5, 9, 2, 6">
+      <div class="mode-row" style="margin-bottom:6px;">
+        <button class="mode-btn active" id="modeInclusive" onclick="setMode('inclusive')">Inclusive Scan</button>
+        <button class="mode-btn" id="modeExclusive" onclick="setMode('exclusive')">Exclusive Scan</button>
+      </div>
+      <div class="mode-row">
+        <button class="mode-btn active" id="algoHS" onclick="setAlgo('hs')">Hillis-Steele</button>
+        <button class="mode-btn" id="algoBlelloch" onclick="setAlgo('blelloch')">Blelloch</button>
+      </div>
+    </div>
+
+    <!-- PRESETS -->
+    <div class="section">
+      <div class="section-title">Presets</div>
+      <div class="preset-grid">
+        <button class="preset-btn" onclick="loadPreset('3,1,4,1,5,9,2,6')">
+          <span class="plabel">π digits</span><span class="psub">n=8</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('1,1,1,1,1,1,1,1')">
+          <span class="plabel">All Ones</span><span class="psub">counting</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('5,2,8,3,1,7')">
+          <span class="plabel">n=6</span><span class="psub">mixed</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('1,2,4,8,16')">
+          <span class="plabel">Powers</span><span class="psub">of 2</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('10,20,30,40,50,60,70,80')">
+          <span class="plabel">Tens</span><span class="psub">n=8</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('3,1,4,1,5,9,2,6,5,3')">
+          <span class="plabel">n=10</span><span class="psub">large</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SPEED + CONTROLS -->
+    <div class="section">
+      <div class="section-title">Speed</div>
+      <div class="speed-row" style="margin-bottom:12px;">
+        <span class="speed-label">0.25×</span>
+        <input type="range" id="speedSlider" min="1" max="8" value="4" step="1">
+        <span class="speed-label">4×</span>
+        <span class="speed-val" id="speedDisplay">1×</span>
+      </div>
+      <div class="section-title">Playback</div>
+      <div class="btn-row">
+        <button class="ctrl-btn primary" id="btnBuild" onclick="buildSteps()">Build</button>
+        <button class="ctrl-btn" id="btnStep" onclick="stepForward()" disabled>Step ▶</button>
+        <button class="ctrl-btn" id="btnPlay" onclick="play()" disabled>Play</button>
+        <button class="ctrl-btn" id="btnPause" onclick="pause()" disabled>Pause</button>
+        <button class="ctrl-btn" id="btnReset" onclick="reset()" disabled>Reset</button>
+      </div>
+      <div class="status-row">
+        <span class="status-pill idle" id="statusPill">IDLE</span>
+        <span class="step-counter" id="stepCounter">— / —</span>
+      </div>
+    </div>
+
+    <!-- STATS -->
+    <div class="section">
+      <div class="section-title">Statistics</div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="s-label">Array Size (n)</div><div class="s-val" id="statN">—</div></div>
+        <div class="stat-card"><div class="s-label">Log₂ Rounds</div><div class="s-val" id="statRounds">—</div></div>
+        <div class="stat-card"><div class="s-label">Work (ops)</div><div class="s-val" id="statWork">—</div></div>
+        <div class="stat-card"><div class="s-label">Span (depth)</div><div class="s-val" id="statSpan">—</div></div>
+      </div>
+    </div>
+
+    <!-- PSEUDOCODE -->
+    <div class="section">
+      <div class="section-title">Pseudocode</div>
+      <div class="pseudo-block" id="pseudoBlock">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <!-- STEP EXPLANATION -->
+    <div class="section">
+      <div class="section-title">Step Explanation</div>
+      <div class="step-explain" id="stepExplain">Press <strong>Build</strong> to initialise, then use <strong>Step</strong> or <strong>Play</strong> to walk through the algorithm.</div>
+    </div>
+
+    <!-- HISTORY -->
+    <div class="section">
+      <div class="section-title">History</div>
+      <div class="history-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Round</th><th>Stride</th><th>Description</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- OVERVIEW -->
+    <div class="section">
+      <div class="section-title">
+        <div class="collapsible-header" onclick="toggleCollapse(this)">
+          Overview &amp; Key Concepts
+          <span class="chevron">▼</span>
+        </div>
+      </div>
+      <div class="collapsible-body">
+        <div class="concept-box">
+          <strong>Prefix Sum (Scan)</strong> — Given array A[0..n-1], compute B where B[i] = A[0]+A[1]+…+A[i] (inclusive) or B[i] = A[0]+…+A[i-1] (exclusive). Sequential cost: O(n) work, O(n) span. We want O(n) work but O(log n) span in parallel.
+        </div>
+        <div class="concept-box">
+          <strong>Hillis-Steele (1986)</strong> — In round d (d=1,2,…,log n): for each index i ≥ 2^(d-1), add A[i − 2^(d-1)] into A[i]. Uses a double-buffer to avoid read-write conflicts. Work: O(n log n). Span: O(log n).
+        </div>
+        <div class="concept-box">
+          <strong>Blelloch Work-Efficient (1990)</strong> — Two phases: <em>Up-sweep (reduce)</em> builds a binary tree of partial sums. <em>Down-sweep</em> propagates prefixes. Work: O(n). Span: O(log n). Preferred when n is large.
+        </div>
+        <div class="concept-box">
+          <strong>Work vs Span trade-off</strong> — Hillis-Steele has better span constants but more total work. Blelloch is work-optimal (matches sequential). For n processors we want work ≤ O(n log n); Blelloch achieves O(n).
+        </div>
+        <div class="worked-example">
+          <span class="we-label">Worked Example: Hillis-Steele on [3,1,4,1]</span>
+          Initial:   [ 3, 1, 4, 1 ]
+          Round 1 (stride 1): i≥1 → A[i] += A[i-1]
+                     [ 3, 4, 5, 5 ]
+          Round 2 (stride 2): i≥2 → A[i] += A[i-2]
+                     [ 3, 4, 8, 9 ]
+          Result:    [ 3, 4, 8, 9 ]  ✓ (3, 3+1, 3+1+4, 3+1+4+1)
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end left-panel -->
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    <div class="viz-header">
+      <span class="viz-title" id="vizTitle">Parallel Prefix Sums — Visualization</span>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#c084fc"></div>Active add</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4ade80"></div>Updated</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#38bdf8"></div>Source</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div>Unchanged</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f472b6"></div>Final result</div>
+      </div>
+    </div>
+    <div class="viz-canvas" id="vizCanvas">
+      <svg id="mainSvg" width="700" height="400"></svg>
+    </div>
+  </div>
+
+</div><!-- end main-layout -->
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let inputArr = [3,1,4,1,5,9,2,6];
+let algo = 'hs'; // 'hs' | 'blelloch'
+let scanMode = 'inclusive'; // 'inclusive' | 'exclusive'
+let steps = [];
+let currentStep = 0;
+let playTimer = null;
+let status = 'idle'; // idle | ready | playing | paused | done
+let historyRows = [];
+
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function setStatus(s) {
+  status = s;
+  const pill = document.getElementById('statusPill');
+  pill.className = 'status-pill ' + s;
+  pill.textContent = s.toUpperCase();
+}
+
+function updateStepCounter() {
+  document.getElementById('stepCounter').textContent =
+    steps.length ? `Step ${currentStep} / ${steps.length}` : '— / —';
+}
+
+function setMode(m) {
+  scanMode = m;
+  document.getElementById('modeInclusive').classList.toggle('active', m === 'inclusive');
+  document.getElementById('modeExclusive').classList.toggle('active', m === 'exclusive');
+}
+
+function setAlgo(a) {
+  algo = a;
+  document.getElementById('algoHS').classList.toggle('active', a === 'hs');
+  document.getElementById('algoBlelloch').classList.toggle('active', a === 'blelloch');
+  renderPseudocode();
+}
+
+function toggleCollapse(header) {
+  header.classList.toggle('open');
+  const body = header.closest('.section').querySelector('.collapsible-body');
+  body.classList.toggle('open');
+}
+
+function loadPreset(str) {
+  document.getElementById('inputArr').value = str;
+  buildSteps();
+}
+
+document.getElementById('speedSlider').addEventListener('input', function() {
+  const idx = parseInt(this.value) - 1;
+  document.getElementById('speedDisplay').textContent = SPEEDS[idx] + '×';
+});
+
+// ============================================================
+// PSEUDOCODE
+// ============================================================
+const pseudoHS = [
+  { ln:1, code: '<span class="kw">function</span> <span class="fn">HillisSteeleScan</span>(A[0..n-1]):', tip: 'Entry point. A is the input array of length n.' },
+  { ln:2, code: '  B ← copy of A  <span class="cm">// double buffer</span>', tip: 'B is the working copy; A holds the previous round to avoid conflicts.' },
+  { ln:3, code: '  <span class="kw">for</span> d = <span class="num">1</span> <span class="kw">to</span> ⌈log₂ n⌉:', tip: 'Outer loop: d is the round number. There are ⌈log₂ n⌉ rounds.' },
+  { ln:4, code: '    <span class="kw">for</span> i = <span class="num">0</span> <span class="kw">to</span> n-1 <span class="kw">in parallel</span>:', tip: 'Inner loop runs in parallel across all indices simultaneously.' },
+  { ln:5, code: '      <span class="kw">if</span> i ≥ 2^(d-1):', tip: 'Only indices with a valid partner to the left participate this round.' },
+  { ln:6, code: '        B[i] ← A[i] + A[i − 2^(d-1)]', tip: 'Core operation: add the value 2^(d-1) positions to the left.' },
+  { ln:7, code: '      <span class="kw">else</span>: B[i] ← A[i]', tip: 'Indices without a valid partner just copy their value.' },
+  { ln:8, code: '    A ← B  <span class="cm">// swap buffers</span>', tip: 'After each round, the new values become the input for the next round.' },
+  { ln:9, code: '  <span class="kw">return</span> A  <span class="cm">// inclusive scan result</span>', tip: 'A now holds the inclusive prefix sum.' },
+];
+
+const pseudoBlelloch = [
+  { ln:1, code: '<span class="kw">function</span> <span class="fn">BlellochScan</span>(A[0..n-1]):', tip: 'Entry point for work-efficient exclusive scan.' },
+  { ln:2, code: '  <span class="cm">// === UP-SWEEP (Reduce) ===</span>', tip: 'Phase 1 builds partial sums up a binary tree structure.' },
+  { ln:3, code: '  <span class="kw">for</span> d = <span class="num">1</span> <span class="kw">to</span> log₂ n:', tip: 'Each round d doubles the stride. Builds tree bottom-up.' },
+  { ln:4, code: '    <span class="kw">for</span> i = 2^d−1 <span class="kw">to</span> n−1 step 2^d <span class="kw">in parallel</span>:', tip: 'Only specific "right child" indices are updated each round.' },
+  { ln:5, code: '      A[i] += A[i − 2^(d-1)]', tip: 'Accumulate: right child absorbs left sibling\'s partial sum.' },
+  { ln:6, code: '  A[n-1] ← <span class="num">0</span>  <span class="cm">// insert identity</span>', tip: 'Set root to identity (0 for addition) before the down-sweep.' },
+  { ln:7, code: '  <span class="cm">// === DOWN-SWEEP ===</span>', tip: 'Phase 2 distributes prefix values back down the tree.' },
+  { ln:8, code: '  <span class="kw">for</span> d = log₂ n <span class="kw">downto</span> <span class="num">1</span>:', tip: 'Traverse tree top-down, halving stride each round.' },
+  { ln:9, code: '    <span class="kw">for</span> i = 2^d−1 <span class="kw">to</span> n−1 step 2^d <span class="kw">in parallel</span>:', tip: 'Same indices as up-sweep but processed in reverse.' },
+  { ln:10, code:'      t ← A[i − 2^(d-1)]', tip: 'Save left child value before overwriting.' },
+  { ln:11, code:'      A[i − 2^(d-1)] ← A[i]', tip: 'Left child gets current node\'s prefix.' },
+  { ln:12, code:'      A[i] += t', tip: 'Right child accumulates: its own partial sum + incoming prefix.' },
+  { ln:13, code:'  <span class="kw">return</span> A  <span class="cm">// exclusive scan result</span>', tip: 'Result is the exclusive prefix sum (B[0]=0, B[i]=A[0]+…+A[i-1]).' },
+];
+
+function renderPseudocode() {
+  const lines = algo === 'hs' ? pseudoHS : pseudoBlelloch;
+  const block = document.getElementById('pseudoBlock');
+  block.innerHTML = lines.map((l, idx) =>
+    `<div class="pseudo-line" id="pl-${idx}" data-idx="${idx}">
+      <span class="ln">${l.ln}</span>
+      <span class="code">${l.code}</span>
+      <div class="tooltip-box">${l.tip}</div>
+    </div>`
+  ).join('');
+}
+
+function highlightPseudoLine(idx) {
+  document.querySelectorAll('.pseudo-line').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById('pl-' + idx);
+  if (el) { el.classList.add('active'); el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+
+// ============================================================
+// STEP GENERATION — Hillis-Steele
+// ============================================================
+function generateHSSteps(arr) {
+  const n = arr.length;
+  const logN = Math.ceil(Math.log2(n));
+  const stepsArr = [];
+  let A = [...arr];
+
+  // initial state
+  stepsArr.push({
+    type: 'init',
+    arrays: [A.slice()],
+    labels: ['Input'],
+    active: [],
+    src: [],
+    updated: [],
+    round: 0,
+    stride: 0,
+    pseudoLine: 0,
+    explain: `Input array: [${A.join(', ')}]. We will run Hillis-Steele inclusive scan with ${logN} round(s).`,
+    roundLabel: 'Initial',
+    desc: 'Initialise'
+  });
+
+  for (let d = 1; d <= logN; d++) {
+    const stride = Math.pow(2, d - 1);
+    const B = [...A];
+    const activeIdx = [];
+    const srcIdx = [];
+
+    for (let i = 0; i < n; i++) {
+      if (i >= stride) {
+        B[i] = A[i] + A[i - stride];
+        activeIdx.push(i);
+        srcIdx.push(i - stride);
+      }
+    }
+
+    stepsArr.push({
+      type: 'round',
+      arrays: [A.slice(), B.slice()],
+      labels: ['Before Round ' + d, 'After Round ' + d],
+      active: activeIdx,
+      src: srcIdx,
+      updated: activeIdx,
+      round: d,
+      stride,
+      pseudoLine: 5,
+      explain: `Round ${d} (stride = ${stride}): For each index i ≥ ${stride}, compute A[i] += A[i − ${stride}]. ` +
+               `Updated indices: [${activeIdx.join(', ')}].`,
+      roundLabel: `Round ${d}`,
+      desc: `Round ${d}, stride=${stride}`
+    });
+
+    A = B;
+  }
+
+  stepsArr.push({
+    type: 'done',
+    arrays: [A.slice()],
+    labels: ['Result (Inclusive Scan)'],
+    active: [],
+    src: [],
+    updated: Array.from({length: n}, (_, i) => i),
+    round: logN,
+    stride: 0,
+    pseudoLine: 8,
+    explain: `Done! Inclusive prefix sums: [${A.join(', ')}]. Work = O(n log n) = ${n} × ${logN} = ${n*logN} ops. Span = O(log n) = ${logN} rounds.`,
+    roundLabel: 'Result',
+    desc: 'Final result'
+  });
+
+  return stepsArr;
+}
+
+// ============================================================
+// STEP GENERATION — Blelloch
+// ============================================================
+function generateBlellochSteps(arr) {
+  let n = arr.length;
+  const origN = n;
+  // pad to next power of 2
+  const pow2 = Math.pow(2, Math.ceil(Math.log2(n)));
+  let A = [...arr];
+  while (A.length < pow2) A.push(0);
+  n = pow2;
+  const logN = Math.log2(n);
+  const stepsArr = [];
+
+  stepsArr.push({
+    type: 'init',
+    arrays: [A.slice()],
+    labels: ['Input (padded to ' + n + ')'],
+    active: [], src: [], updated: [],
+    round: 0, stride: 0, pseudoLine: 0,
+    explain: `Input: [${arr.join(', ')}], padded to power-of-2 length ${n}. Blelloch exclusive scan: Up-sweep then Down-sweep.`,
+    roundLabel: 'Initial',
+    desc: 'Initialise'
+  });
+
+  // UP-SWEEP
+  for (let d = 1; d <= logN; d++) {
+    const stride = Math.pow(2, d - 1);
+    const step2d = Math.pow(2, d);
+    const B = [...A];
+    const activeIdx = [];
+    const srcIdx = [];
+
+    for (let i = step2d - 1; i < n; i += step2d) {
+      B[i] = A[i] + A[i - stride];
+      activeIdx.push(i);
+      srcIdx.push(i - stride);
+    }
+
+    stepsArr.push({
+      type: 'upsweep',
+      arrays: [A.slice(), B.slice()],
+      labels: ['Before', 'After Up-Sweep d=' + d],
+      active: activeIdx, src: srcIdx, updated: activeIdx,
+      round: d, stride,
+      pseudoLine: 4,
+      explain: `Up-sweep round ${d} (stride ${stride}): For i = ${step2d-1}, ${step2d*2-1}, … → A[i] += A[i-${stride}]. Updated: [${activeIdx.join(', ')}].`,
+      roundLabel: `Up d=${d}`,
+      desc: `Up-sweep d=${d}`
+    });
+
+    A = B;
+  }
+
+  // SET ROOT TO 0
+  const BeforeRoot = [...A];
+  A[n - 1] = 0;
+  stepsArr.push({
+    type: 'setroot',
+    arrays: [BeforeRoot, A.slice()],
+    labels: ['Before', 'Root ← 0'],
+    active: [n-1], src: [], updated: [n-1],
+    round: logN, stride: 0,
+    pseudoLine: 5,
+    explain: `Set A[${n-1}] = 0 (identity element). This seeds the down-sweep so we get an exclusive scan.`,
+    roundLabel: 'Root=0',
+    desc: 'Set root to 0'
+  });
+
+  // DOWN-SWEEP
+  for (let d = logN; d >= 1; d--) {
+    const stride = Math.pow(2, d - 1);
+    const step2d = Math.pow(2, d);
+    const B = [...A];
+    const activeIdx = [];
+    const srcIdx = [];
+
+    for (let i = step2d - 1; i < n; i += step2d) {
+      const t = A[i - stride];
+      B[i - stride] = A[i];
+      B[i] = A[i] + t;
+      activeIdx.push(i);
+      srcIdx.push(i - stride);
+    }
+
+    stepsArr.push({
+      type: 'downsweep',
+      arrays: [A.slice(), B.slice()],
+      labels: ['Before', 'After Down-Sweep d=' + d],
+      active: activeIdx, src: srcIdx, updated: [...activeIdx, ...srcIdx],
+      round: d, stride,
+      pseudoLine: 9,
+      explain: `Down-sweep round ${d} (stride ${stride}): swap-and-add at positions [${activeIdx.join(', ')}].`,
+      roundLabel: `Down d=${d}`,
+      desc: `Down-sweep d=${d}`
+    });
+
+    A = B;
+  }
+
+  stepsArr.push({
+    type: 'done',
+    arrays: [A.slice(0, origN)],
+    labels: ['Result (Exclusive Scan)'],
+    active: [], src: [], updated: Array.from({length: origN}, (_, i) => i),
+    round: 0, stride: 0,
+    pseudoLine: 12,
+    explain: `Done! Exclusive prefix sums: [${A.slice(0, origN).join(', ')}]. Work = O(n) = ${2*(n-1)} ops. Span = O(log n) = ${2*logN} rounds.`,
+    roundLabel: 'Result',
+    desc: 'Final result'
+  });
+
+  return stepsArr;
+}
+
+// ============================================================
+// BUILD
+// ============================================================
+function buildSteps() {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+
+  const raw = document.getElementById('inputArr').value.split(',').map(s => parseInt(s.trim())).filter(v => !isNaN(v));
+  if (raw.length < 2 || raw.length > 16) {
+    document.getElementById('stepExplain').textContent = 'Please enter between 2 and 16 integers.';
+    return;
+  }
+
+  inputArr = raw;
+  steps = algo === 'hs' ? generateHSSteps(inputArr) : generateBlellochSteps(inputArr);
+  currentStep = 0;
+  historyRows = [];
+
+  const n = inputArr.length;
+  const logN = Math.ceil(Math.log2(n));
+  document.getElementById('statN').textContent = n;
+  document.getElementById('statRounds').textContent = algo === 'hs' ? logN : (2 * logN);
+  document.getElementById('statWork').textContent = algo === 'hs' ? `${n}·${logN}` : `2(n-1)`;
+  document.getElementById('statSpan').textContent = algo === 'hs' ? logN : (2 * logN);
+
+  document.getElementById('historyBody').innerHTML = '';
+
+  renderPseudocode();
+  setStatus('ready');
+  updateStepCounter();
+
+  document.getElementById('btnStep').disabled = false;
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('btnPause').disabled = true;
+  document.getElementById('btnReset').disabled = false;
+
+  renderStep(0);
+  document.getElementById('vizTitle').textContent =
+    (algo === 'hs' ? 'Hillis-Steele Scan' : 'Blelloch Work-Efficient Scan') +
+    ' — ' + (scanMode === 'inclusive' ? 'Inclusive' : 'Exclusive');
+}
+
+// ============================================================
+// RENDER STEP
+// ============================================================
+function renderStep(idx) {
+  if (!steps.length) return;
+  const step = steps[idx];
+  updateStepCounter();
+
+  // pseudocode
+  highlightPseudoLine(step.pseudoLine);
+
+  // explanation
+  document.getElementById('stepExplain').innerHTML = step.explain;
+
+  // draw SVG
+  drawViz(step);
+
+  // history
+  if (idx > 0) {
+    addHistoryRow(idx, step);
+  }
+}
+
+// ============================================================
+// SVG DRAWING
+// ============================================================
+function drawViz(step) {
+  const canvas = document.getElementById('vizCanvas');
+  const W = Math.max(canvas.clientWidth - 40, 400);
+  const arrays = step.arrays;
+  const labels = step.labels;
+  const numArrays = arrays.length;
+  const n = arrays[0].length;
+
+  const cellW = Math.min(Math.floor((W - 40) / n), 70);
+  const cellH = 42;
+  const cellGap = 4;
+  const rowH = cellH + 50;
+  const svgH = numArrays * rowH + 60;
+  const totalW = n * (cellW + cellGap) - cellGap;
+  const startX = Math.floor((W - totalW) / 2);
+
+  const svg = document.getElementById('mainSvg');
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', svgH);
+  svg.innerHTML = '';
+
+  // color helper
+  function cellColor(arrIdx, cellIdx) {
+    // only applies to second array (the "after" state)
+    if (arrIdx === 0 && arrays.length > 1) return '#2a3450'; // before = muted
+    if (step.type === 'done') return '#7e22ce'; // final = purple-ish
+    if (step.active && step.active.includes(cellIdx)) return '#7c3aed'; // active add
+    if (step.updated && step.updated.includes(cellIdx)) return '#15803d'; // updated green
+    if (step.src && step.src.includes(cellIdx)) return '#0e7490'; // source blue
+    return '#2a3450';
+  }
+
+  function textColor(arrIdx, cellIdx) {
+    if (arrIdx === 0 && arrays.length > 1) return '#94a3b8';
+    if (step.type === 'done') return '#c084fc';
+    if (step.active && step.active.includes(cellIdx)) return '#c4b5fd';
+    if (step.updated && step.updated.includes(cellIdx)) return '#4ade80';
+    if (step.src && step.src.includes(cellIdx)) return '#38bdf8';
+    return '#e2e8f0';
+  }
+
+  for (let r = 0; r < numArrays; r++) {
+    const arr = arrays[r];
+    const y = r * rowH + 30;
+
+    // row label
+    const lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    lbl.setAttribute('x', startX);
+    lbl.setAttribute('y', y - 8);
+    lbl.setAttribute('fill', '#64748b');
+    lbl.setAttribute('font-size', '11');
+    lbl.setAttribute('font-family', 'JetBrains Mono, monospace');
+    lbl.textContent = labels[r] || '';
+    svg.appendChild(lbl);
+
+    // draw arrows from src to active (only for second array in multi-array steps)
+    if (r === 1 && step.active && step.src) {
+      for (let k = 0; k < step.active.length; k++) {
+        const tIdx = step.active[k];
+        const sIdx = step.src[k];
+        const tx = startX + tIdx * (cellW + cellGap) + cellW / 2;
+        const sx = startX + sIdx * (cellW + cellGap) + cellW / 2;
+
+        // draw arc above
+        const prevY = (r - 1) * rowH + 30 + cellH / 2;
+        const midX = (tx + sx) / 2;
+        const arcH = Math.min(30 + Math.abs(tIdx - sIdx) * 3, 55);
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M ${sx} ${prevY - cellH/2} Q ${midX} ${prevY - cellH/2 - arcH} ${tx} ${prevY - cellH/2}`);
+        path.setAttribute('stroke', '#818cf8');
+        path.setAttribute('stroke-width', '1.5');
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke-dasharray', '4 2');
+        path.setAttribute('opacity', '0.6');
+        svg.appendChild(path);
+
+        // arrowhead
+        const arr2 = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        arr2.setAttribute('points', `${tx},${prevY - cellH/2} ${tx-4},${prevY - cellH/2 - 8} ${tx+4},${prevY - cellH/2 - 8}`);
+        arr2.setAttribute('fill', '#818cf8');
+        arr2.setAttribute('opacity', '0.6');
+        svg.appendChild(arr2);
+      }
+    }
+
+    for (let i = 0; i < arr.length; i++) {
+      const x = startX + i * (cellW + cellGap);
+      const bg = cellColor(r, i);
+      const fg = textColor(r, i);
+
+      // cell rect
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', x);
+      rect.setAttribute('y', y);
+      rect.setAttribute('width', cellW);
+      rect.setAttribute('height', cellH);
+      rect.setAttribute('rx', '6');
+      rect.setAttribute('fill', bg);
+      rect.setAttribute('stroke', bg === '#2a3450' ? '#3a4a6a' : bg.replace('0d', '1a'));
+      rect.setAttribute('stroke-width', '1');
+      svg.appendChild(rect);
+
+      // value
+      const val = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      val.setAttribute('x', x + cellW / 2);
+      val.setAttribute('y', y + cellH / 2 + 1);
+      val.setAttribute('text-anchor', 'middle');
+      val.setAttribute('dominant-baseline', 'middle');
+      val.setAttribute('fill', fg);
+      val.setAttribute('font-size', arr[i] > 999 ? '10' : '14');
+      val.setAttribute('font-weight', '700');
+      val.setAttribute('font-family', 'JetBrains Mono, monospace');
+      val.textContent = arr[i];
+      svg.appendChild(val);
+
+      // index label below
+      const idxLbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      idxLbl.setAttribute('x', x + cellW / 2);
+      idxLbl.setAttribute('y', y + cellH + 14);
+      idxLbl.setAttribute('text-anchor', 'middle');
+      idxLbl.setAttribute('fill', '#475569');
+      idxLbl.setAttribute('font-size', '10');
+      idxLbl.setAttribute('font-family', 'JetBrains Mono, monospace');
+      idxLbl.textContent = `[${i}]`;
+      svg.appendChild(idxLbl);
+    }
+  }
+
+  // round label
+  if (step.type !== 'init' && step.type !== 'done') {
+    const rl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    rl.setAttribute('x', W - 10);
+    rl.setAttribute('y', 20);
+    rl.setAttribute('text-anchor', 'end');
+    rl.setAttribute('fill', '#c084fc');
+    rl.setAttribute('font-size', '12');
+    rl.setAttribute('font-weight', '700');
+    rl.setAttribute('font-family', 'JetBrains Mono, monospace');
+    rl.textContent = step.roundLabel + (step.stride ? ` · stride=${step.stride}` : '');
+    svg.appendChild(rl);
+  }
+}
+
+// ============================================================
+// HISTORY
+// ============================================================
+function addHistoryRow(stepIdx, step) {
+  historyRows.push({ stepIdx, step });
+  const tbody = document.getElementById('historyBody');
+  const tr = document.createElement('tr');
+  if (stepIdx === currentStep) tr.classList.add('current-row');
+  tr.innerHTML = `<td>${stepIdx}</td><td>${step.roundLabel}</td><td>${step.stride || '—'}</td><td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${step.desc}</td>`;
+  tr.onclick = () => jumpToStep(stepIdx);
+  tbody.appendChild(tr);
+  tbody.parentElement.scrollTop = tbody.parentElement.scrollHeight;
+}
+
+function jumpToStep(idx) {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; setStatus('paused'); }
+  currentStep = idx;
+  renderStep(idx);
+  // highlight row
+  document.querySelectorAll('#historyBody tr').forEach((r, i) => {
+    r.classList.toggle('current-row', historyRows[i] && historyRows[i].stepIdx === idx);
+  });
+}
+
+// ============================================================
+// PLAYBACK
+// ============================================================
+function stepForward() {
+  if (currentStep >= steps.length - 1) { setStatus('done'); return; }
+  currentStep++;
+  renderStep(currentStep);
+  if (currentStep >= steps.length - 1) {
+    setStatus('done');
+    document.getElementById('btnPlay').disabled = true;
+    document.getElementById('btnStep').disabled = true;
+  }
+}
+
+function play() {
+  if (currentStep >= steps.length - 1) return;
+  setStatus('playing');
+  document.getElementById('btnPlay').disabled = true;
+  document.getElementById('btnPause').disabled = false;
+  document.getElementById('btnStep').disabled = true;
+
+  const slider = document.getElementById('speedSlider');
+  const speedMult = SPEEDS[parseInt(slider.value) - 1];
+  const interval = Math.round(800 / speedMult);
+
+  playTimer = setInterval(() => {
+    if (currentStep >= steps.length - 1) {
+      clearInterval(playTimer); playTimer = null;
+      setStatus('done');
+      document.getElementById('btnPlay').disabled = true;
+      document.getElementById('btnPause').disabled = true;
+      document.getElementById('btnStep').disabled = true;
+      return;
+    }
+    currentStep++;
+    renderStep(currentStep);
+  }, interval);
+}
+
+function pause() {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  setStatus('paused');
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('btnPause').disabled = true;
+  document.getElementById('btnStep').disabled = false;
+}
+
+function reset() {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+  currentStep = 0;
+  historyRows = [];
+  document.getElementById('historyBody').innerHTML = '';
+  setStatus('ready');
+  renderStep(0);
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('btnPause').disabled = true;
+  document.getElementById('btnStep').disabled = false;
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderPseudocode();
+document.getElementById('speedDisplay').textContent = '1×';
+
+// auto-build on load
+window.addEventListener('load', () => { buildSteps(); });
+</script>
+</body>
+</html>

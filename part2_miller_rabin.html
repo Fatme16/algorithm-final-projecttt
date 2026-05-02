@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Part 2: Miller-Rabin Primality Testing</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111520;
+    --surface2: #171d2c;
+    --surface3: #1e2638;
+    --border: #2a3450;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --purple: #c084fc;
+    --pink: #f472b6;
+    --glow-blue: 0 0 20px rgba(56,189,248,0.3);
+    --glow-green: 0 0 20px rgba(74,222,128,0.3);
+    --glow-red: 0 0 20px rgba(248,113,113,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Starfield background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.1) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 15%, rgba(255,255,255,0.12) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 80%, rgba(255,255,255,0.08) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0d1220 0%, #111827 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    z-index: 10;
+  }
+
+  .header-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: var(--glow-blue);
+    flex-shrink: 0;
+  }
+
+  .header-info h1 {
+    font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .header-info p {
+    font-size: 0.78rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px;
+  }
+
+  .badge {
+    margin-left: auto;
+    background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(129,140,248,0.15));
+    border: 1px solid rgba(56,189,248,0.3);
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .main-layout {
+    display: flex;
+    height: calc(100vh - 70px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ---- LEFT PANEL ---- */
+  .left-panel {
+    width: 420px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .left-panel::-webkit-scrollbar { width: 4px; }
+  .left-panel::-webkit-scrollbar-track { background: var(--surface); }
+  .left-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Input area */
+  .input-row {
+    display: flex; gap: 8px; margin-bottom: 8px;
+  }
+
+  .input-label {
+    font-size: 0.75rem; color: var(--muted); margin-bottom: 5px; font-family: 'JetBrains Mono', monospace;
+  }
+
+  input[type="number"], input[type="text"] {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  input[type="number"]:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56,189,248,0.15);
+  }
+
+  /* Presets */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .preset-btn {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 6px;
+    border-radius: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .preset-btn:hover {
+    background: var(--surface2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .preset-btn .pnum { font-weight: 700; font-size: 0.82rem; display: block; }
+  .preset-btn .plabel { font-size: 0.62rem; color: var(--muted); margin-top: 1px; display: block; }
+
+  /* Speed */
+  .speed-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .speed-label {
+    font-size: 0.75rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 4px;
+  }
+
+  /* Controls */
+  .btn-row {
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+
+  .btn {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 7px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.03em;
+    display: flex; align-items: center; gap: 5px;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #0a0d12;
+    flex: 1;
+  }
+
+  .btn-primary:hover { opacity: 0.85; transform: translateY(-1px); }
+
+  .btn-secondary {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+
+  /* Status */
+  .status-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+    margin-right: 7px;
+    transition: background 0.3s;
+  }
+
+  .status-dot.idle { background: var(--muted); }
+  .status-dot.playing { background: var(--green); box-shadow: var(--glow-green); animation: pulse 1s infinite; }
+  .status-dot.paused { background: var(--yellow); }
+  .status-dot.done { background: var(--accent); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .status-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text);
+  }
+
+  .step-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+
+  .stat-card {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+
+  .stat-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .stat-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 2px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* Witness tags */
+  .witness-row {
+    display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;
+  }
+
+  .witness-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    padding: 3px 9px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface3);
+    color: var(--muted);
+    transition: all 0.2s;
+  }
+
+  .witness-tag.current { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,0.1); box-shadow: var(--glow-blue); }
+  .witness-tag.composite { border-color: var(--red); color: var(--red); background: rgba(248,113,113,0.1); }
+  .witness-tag.passed { border-color: var(--green); color: var(--green); background: rgba(74,222,128,0.1); }
+
+  /* History table */
+  .history-container {
+    max-height: 160px;
+    overflow-y: auto;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .history-container::-webkit-scrollbar { width: 4px; }
+  .history-container::-webkit-scrollbar-track { background: var(--surface3); }
+  .history-container::-webkit-scrollbar-thumb { background: var(--border); }
+
+  table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; }
+  thead tr { background: var(--surface3); position: sticky; top: 0; }
+  thead th { padding: 6px 8px; color: var(--muted); text-align: left; font-weight: 600; letter-spacing: 0.06em; border-bottom: 1px solid var(--border); }
+  tbody tr { border-bottom: 1px solid rgba(42,52,80,0.5); transition: background 0.15s; cursor: pointer; }
+  tbody tr:hover { background: var(--surface3); }
+  tbody tr.highlighted { background: rgba(56,189,248,0.08); }
+  tbody td { padding: 5px 8px; color: var(--text); }
+  .td-composite { color: var(--red); }
+  .td-passed { color: var(--green); }
+  .td-muted { color: var(--muted); }
+
+  /* ---- RIGHT PANEL ---- */
+  .right-panel {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .right-panel::-webkit-scrollbar { width: 4px; }
+  .right-panel::-webkit-scrollbar-track { background: var(--bg); }
+  .right-panel::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .viz-area {
+    padding: 20px 24px;
+    flex-shrink: 0;
+  }
+
+  .viz-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* Decomposition display */
+  .decomp-display {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .decomp-eq {
+    font-size: 1.05rem;
+    text-align: center;
+    color: var(--text);
+    line-height: 1.8;
+  }
+
+  .decomp-eq .hl-n { color: var(--accent); font-weight: 700; }
+  .decomp-eq .hl-s { color: var(--purple); font-weight: 700; }
+  .decomp-eq .hl-d { color: var(--yellow); font-weight: 700; }
+
+  /* Squaring chain SVG */
+  #chain-svg {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    min-height: 160px;
+    display: block;
+  }
+
+  /* Pseudocode */
+  .pseudo-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin: 0 24px 20px;
+    flex-shrink: 0;
+  }
+
+  .pseudo-header {
+    background: var(--surface2);
+    padding: 10px 16px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pseudo-lines {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    padding: 12px 0;
+  }
+
+  .pseudo-line {
+    padding: 5px 16px;
+    display: flex;
+    gap: 12px;
+    transition: background 0.2s;
+    cursor: default;
+    position: relative;
+  }
+
+  .pseudo-line:hover { background: var(--surface2); }
+  .pseudo-line.active {
+    background: rgba(56,189,248,0.12);
+    border-left: 3px solid var(--accent);
+  }
+
+  .ln { color: var(--muted); min-width: 20px; }
+  .code { color: var(--text); }
+  .kw { color: var(--accent2); }
+  .cm { color: var(--muted); font-style: italic; }
+  .fn { color: var(--accent); }
+
+  .pseudo-line .tooltip {
+    display: none;
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-size: 0.72rem;
+    color: var(--text);
+    white-space: nowrap;
+    z-index: 100;
+    margin-left: 10px;
+    max-width: 260px;
+    white-space: normal;
+  }
+
+  .pseudo-line:hover .tooltip { display: block; }
+
+  /* Step explanation */
+  .step-explain {
+    margin: 0 24px 20px;
+    background: linear-gradient(135deg, rgba(56,189,248,0.07), rgba(129,140,248,0.07));
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    flex-shrink: 0;
+  }
+
+  .explain-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 7px;
+  }
+
+  .explain-text {
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Result badge */
+  .result-badge {
+    margin: 0 24px 20px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    transition: all 0.4s;
+    display: none;
+  }
+
+  .result-badge.prime {
+    background: linear-gradient(135deg, rgba(74,222,128,0.15), rgba(56,189,248,0.15));
+    border: 2px solid var(--green);
+    color: var(--green);
+    box-shadow: var(--glow-green);
+    display: block;
+  }
+
+  .result-badge.composite {
+    background: linear-gradient(135deg, rgba(248,113,113,0.15), rgba(251,146,60,0.15));
+    border: 2px solid var(--red);
+    color: var(--red);
+    box-shadow: var(--glow-red);
+    display: block;
+  }
+
+  /* Legend */
+  .legend {
+    margin: 0 24px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .legend-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.72rem; color: var(--muted);
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+  }
+
+  /* Collapsible educational */
+  .edu-section {
+    margin: 0 24px 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .edu-header {
+    background: var(--surface2);
+    padding: 12px 16px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 0.8rem; font-weight: 700;
+    transition: background 0.15s;
+    user-select: none;
+  }
+
+  .edu-header:hover { background: var(--surface3); }
+  .edu-arrow { transition: transform 0.25s; }
+  .edu-header.open .edu-arrow { transform: rotate(180deg); }
+
+  .edu-body {
+    display: none;
+    padding: 16px;
+    font-size: 0.8rem;
+    line-height: 1.7;
+    color: #a0b0c8;
+    background: var(--surface);
+  }
+
+  .edu-body.open { display: block; }
+
+  .edu-body p { margin-bottom: 10px; }
+  .edu-body strong { color: var(--text); }
+
+  .concept-box {
+    background: linear-gradient(135deg, rgba(129,140,248,0.08), rgba(192,132,252,0.08));
+    border: 1px solid rgba(129,140,248,0.25);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 10px 0;
+    font-size: 0.78rem;
+  }
+
+  .concept-box .concept-title {
+    color: var(--accent2);
+    font-weight: 700;
+    margin-bottom: 5px;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* Worked example */
+  .worked-example {
+    background: var(--surface3);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-top: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    line-height: 1.8;
+  }
+
+  .we-line { color: var(--text); }
+  .we-line .we-ok { color: var(--green); }
+  .we-line .we-bad { color: var(--red); }
+
+  /* Error probability display */
+  .error-prob {
+    margin: 0 24px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: none;
+    flex-shrink: 0;
+  }
+
+  .error-prob.visible { display: block; }
+
+  .prob-title {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .prob-bar-bg {
+    background: var(--surface3);
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+
+  .prob-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--green), var(--accent));
+    transition: width 0.5s ease;
+  }
+
+  .prob-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  @media (max-width: 980px) {
+    .main-layout { flex-direction: column; height: auto; }
+    .left-panel { width: 100%; max-height: none; }
+    .right-panel { min-height: 600px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">🔢</div>
+  <div class="header-info">
+    <h1>Miller-Rabin Primality Testing</h1>
+    <p>CLO-3 &nbsp;·&nbsp; Number-Theoretic Algorithms &amp; Cryptosystems &nbsp;·&nbsp; CLRS §31.8</p>
+  </div>
+  <div class="badge">Part 2 / 4</div>
+</header>
+
+<div class="main-layout">
+
+  <!-- LEFT PANEL -->
+  <div class="left-panel">
+
+    <!-- Input -->
+    <div class="section">
+      <div class="section-title">Input</div>
+      <div class="input-label">Number to test (n)</div>
+      <div class="input-row">
+        <input type="number" id="input-n" value="561" min="3" step="2">
+        <button class="btn btn-secondary" onclick="buildSteps()" style="white-space:nowrap">Build Steps</button>
+      </div>
+      <div class="input-label" style="margin-top:10px">Witnesses (comma-separated, leave blank = auto)</div>
+      <input type="text" id="input-w" value="" placeholder="e.g. 2, 3, 5">
+    </div>
+
+    <!-- Presets -->
+    <div class="section">
+      <div class="section-title">Presets</div>
+      <div class="preset-grid">
+        <button class="preset-btn" onclick="loadPreset(7, '2,3')">
+          <span class="pnum">7</span><span class="plabel">Small Prime</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset(561, '2,3,5')">
+          <span class="pnum">561</span><span class="plabel">Carmichael</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset(1729, '2,3,5')">
+          <span class="pnum">1729</span><span class="plabel">Carmichael</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset(97, '2,5')">
+          <span class="pnum">97</span><span class="plabel">Prime</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset(1001, '2,3')">
+          <span class="pnum">1001</span><span class="plabel">Composite</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset(8191, '2,3,5')">
+          <span class="pnum">8191</span><span class="plabel">Mersenne</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Speed -->
+    <div class="section">
+      <div class="section-title">Speed</div>
+      <div class="speed-row">
+        <span class="speed-label">0.25×</span>
+        <input type="range" id="speed-slider" min="1" max="8" step="1" value="4">
+        <span class="speed-label">4×</span>
+        <span class="speed-label" id="speed-display" style="min-width:32px">1×</span>
+      </div>
+    </div>
+
+    <!-- Playback -->
+    <div class="section">
+      <div class="section-title">Playback</div>
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="btn btn-primary" id="btn-play" onclick="playPause()">▶ Play</button>
+        <button class="btn btn-secondary" id="btn-step" onclick="stepForward()">Step →</button>
+        <button class="btn btn-secondary" onclick="resetAnim()">⟳ Reset</button>
+      </div>
+      <div class="status-bar">
+        <div>
+          <span class="status-dot idle" id="status-dot"></span>
+          <span class="status-text" id="status-text">Idle — click Build Steps</span>
+        </div>
+        <span class="step-counter" id="step-counter">0 / 0</span>
+      </div>
+    </div>
+
+    <!-- Witnesses progress -->
+    <div class="section">
+      <div class="section-title">Witness Rounds</div>
+      <div class="witness-row" id="witness-row">
+        <span style="font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace">No rounds yet</span>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="section">
+      <div class="section-title">Statistics</div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-s">—</div>
+          <div class="stat-label">s (power of 2)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-d">—</div>
+          <div class="stat-label">d (odd part)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-rounds">0</div>
+          <div class="stat-label">Rounds done</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-squarings">0</div>
+          <div class="stat-label">Squarings</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="section">
+      <div class="section-title">Step History</div>
+      <div class="history-container">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Witness</th><th>Value</th><th>Result</th>
+            </tr>
+          </thead>
+          <tbody id="history-body">
+            <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:12px">No history yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /left panel -->
+
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+
+    <!-- Decomposition -->
+    <div class="viz-area">
+      <div class="viz-title">Step 1 · Decompose n − 1 = 2<sup style="font-size:0.6em">s</sup> × d</div>
+      <div class="decomp-display" id="decomp-display">
+        <div class="decomp-eq" id="decomp-eq">
+          Enter a number and click <span style="color:var(--accent)">Build Steps</span> to begin.
+        </div>
+      </div>
+
+      <!-- Squaring chain -->
+      <div class="viz-title" style="margin-top:18px">Step 2 · Squaring Chain for Witness <span id="chain-witness-label" style="color:var(--accent)">—</span></div>
+      <svg id="chain-svg" viewBox="0 0 760 160"></svg>
+
+      <!-- Legend -->
+      <div class="legend" style="margin-top:12px;margin-left:0">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--yellow)"></div>a^d mod n</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>≡ 1 mod n</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>≡ −1 mod n</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>COMPOSITE witness</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div>Passed round</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--surface3);border:1px solid var(--border)"></div>Squaring</div>
+      </div>
+    </div>
+
+    <!-- Step explanation -->
+    <div class="step-explain" id="step-explain">
+      <div class="explain-label">Current Step</div>
+      <div class="explain-text" id="explain-text">Waiting for input…</div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-badge" id="result-badge"></div>
+
+    <!-- Error probability -->
+    <div class="error-prob" id="error-prob">
+      <div class="prob-title">Error Probability (k rounds completed)</div>
+      <div class="prob-bar-bg">
+        <div class="prob-bar-fill" id="prob-bar" style="width:0%"></div>
+      </div>
+      <div class="prob-text" id="prob-text">Pr[error] ≤ 4⁻ᵏ = ?</div>
+    </div>
+
+    <!-- Pseudocode -->
+    <div class="pseudo-block">
+      <div class="pseudo-header">Pseudocode — MILLER-RABIN(n, witnesses)</div>
+      <div class="pseudo-lines" id="pseudo-lines">
+        <div class="pseudo-line" id="pl0" data-tip="Write n−1 as 2^s * d where d is odd. This is key to the algorithm's structure.">
+          <span class="ln">1</span>
+          <span class="code"><span class="kw">write</span> n−1 = 2<sup>s</sup>·d  <span class="cm">// d odd</span></span>
+          <span class="tooltip">Write n−1 as 2^s × d where d is odd. This factoring exposes the structure exploited by the algorithm.</span>
+        </div>
+        <div class="pseudo-line" id="pl1" data-tip="Loop over each witness a.">
+          <span class="ln">2</span>
+          <span class="code"><span class="kw">for each</span> witness a:</span>
+          <span class="tooltip">For each random base 'a', we run one round of the test. More rounds = lower error probability.</span>
+        </div>
+        <div class="pseudo-line" id="pl2">
+          <span class="ln">3</span>
+          <span class="code">&nbsp;&nbsp;x ← a<sup>d</sup> mod n  <span class="cm">// square-and-multiply</span></span>
+          <span class="tooltip">Compute a^d mod n using fast exponentiation (O(log d) multiplications).</span>
+        </div>
+        <div class="pseudo-line" id="pl3">
+          <span class="ln">4</span>
+          <span class="code">&nbsp;&nbsp;<span class="kw">if</span> x = 1 or x = n−1: <span class="kw">continue</span>  <span class="cm">// probably prime</span></span>
+          <span class="tooltip">If a^d ≡ 1 or ≡ −1 (mod n), this witness passes. No evidence of compositeness.</span>
+        </div>
+        <div class="pseudo-line" id="pl4">
+          <span class="ln">5</span>
+          <span class="code">&nbsp;&nbsp;<span class="kw">for</span> r = 1 to s−1:</span>
+          <span class="tooltip">Square x up to s−1 times, checking for −1 each time.</span>
+        </div>
+        <div class="pseudo-line" id="pl5">
+          <span class="ln">6</span>
+          <span class="code">&nbsp;&nbsp;&nbsp;&nbsp;x ← x² mod n</span>
+          <span class="tooltip">Square x. If this produces 1 without seeing −1, n is composite.</span>
+        </div>
+        <div class="pseudo-line" id="pl6">
+          <span class="ln">7</span>
+          <span class="code">&nbsp;&nbsp;&nbsp;&nbsp;<span class="kw">if</span> x = n−1: <span class="kw">break</span>  <span class="cm">// found −1, pass</span></span>
+          <span class="tooltip">Found ≡ −1 (mod n). This witness passes for this round.</span>
+        </div>
+        <div class="pseudo-line" id="pl7">
+          <span class="ln">8</span>
+          <span class="code">&nbsp;&nbsp;<span class="kw">if</span> x ≠ n−1: <span class="kw">return</span> COMPOSITE</span>
+          <span class="tooltip">Never saw −1 in the squaring chain → n is definitely composite.</span>
+        </div>
+        <div class="pseudo-line" id="pl8">
+          <span class="ln">9</span>
+          <span class="code"><span class="kw">return</span> PROBABLY PRIME  <span class="cm">// error ≤ 4^{−k}</span></span>
+          <span class="tooltip">All witnesses passed. n is prime with probability ≥ 1 − 4^{−k}.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overview / educational -->
+    <div class="edu-section">
+      <div class="edu-header" onclick="toggleEdu(this)">
+        📖 Algorithm Overview &amp; Key Concepts
+        <span class="edu-arrow">▾</span>
+      </div>
+      <div class="edu-body">
+        <p><strong>Miller-Rabin</strong> is a <em>probabilistic</em> primality test. For a candidate n, it writes n−1 = 2<sup>s</sup>·d (d odd), then for a random witness a checks whether a<sup>d</sup> ≡ 1, or a<sup>2^r · d</sup> ≡ −1 for some 0 ≤ r &lt; s.</p>
+
+        <div class="concept-box">
+          <div class="concept-title">Fermat's Little Theorem</div>
+          If p is prime and gcd(a,p)=1, then a<sup>p−1</sup> ≡ 1 (mod p). Miller-Rabin strengthens this using the "square root of 1" property.
+        </div>
+
+        <div class="concept-box">
+          <div class="concept-title">Why Carmichael Numbers Fail Fermat's Test</div>
+          Carmichael numbers (e.g. 561 = 3×11×17) satisfy a<sup>n−1</sup> ≡ 1 for all a with gcd(a,n)=1. Fermat's test passes them as "prime"! Miller-Rabin catches them by examining the <em>squaring chain</em>.
+        </div>
+
+        <div class="concept-box">
+          <div class="concept-title">Error Probability</div>
+          Each round has a false-positive probability ≤ 1/4. With k rounds: Pr[error] ≤ 4<sup>−k</sup>. For k=20, this is 10<sup>−12</sup> — cryptographically negligible.
+        </div>
+
+        <p><strong>Worked Example: n = 561, a = 2</strong></p>
+        <div class="worked-example">
+          <div class="we-line">n − 1 = 560 = 2<sup>4</sup> × 35 &nbsp; (s=4, d=35)</div>
+          <div class="we-line">x = 2<sup>35</sup> mod 561 = <span class="we-bad">263</span></div>
+          <div class="we-line">x ≠ 1 and x ≠ 560 → enter squaring loop</div>
+          <div class="we-line">x = 263² mod 561 = 166</div>
+          <div class="we-line">x = 166² mod 561 = 67</div>
+          <div class="we-line">x = 67² mod 561 = 1 &nbsp; <span class="we-bad">← found 1 without −1!</span></div>
+          <div class="we-line">→ 561 is <span class="we-bad">COMPOSITE</span> ✓</div>
+        </div>
+        <p style="margin-top:10px">Note: with witness a=7, 561 passes! That's why multiple rounds matter.</p>
+      </div>
+    </div>
+
+  </div><!-- /right panel -->
+</div><!-- /main-layout -->
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let steps = [];        // list of step objects
+let stepIdx = -1;
+let playing = false;
+let playTimer = null;
+let history = [];
+let witnesses = [];
+let witnessStatus = {};  // tag => 'current'|'composite'|'passed'
+let nVal = 0, sVal = 0, dVal = 0;
+
+const speedValues = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+let speed = 1;
+
+// ============================================================
+// HELPERS
+// ============================================================
+function modPow(base, exp, mod) {
+  if (mod === 1n) return 0n;
+  let result = 1n;
+  base = base % mod;
+  while (exp > 0n) {
+    if (exp % 2n === 1n) result = result * base % mod;
+    exp >>= 1n;
+    base = base * base % mod;
+  }
+  return result;
+}
+
+function decompose(n) {
+  // n-1 = 2^s * d
+  let val = n - 1n;
+  let s = 0;
+  while (val % 2n === 0n) { val /= 2n; s++; }
+  return { s, d: val };
+}
+
+function autoWitnesses(n) {
+  // Classic deterministic witnesses for small n
+  if (n < 2047n) return [2n];
+  if (n < 1373653n) return [2n, 3n];
+  if (n < 9080191n) return [31n, 73n];
+  return [2n, 3n, 5n, 7n];
+}
+
+// ============================================================
+// BUILD STEPS
+// ============================================================
+function buildSteps() {
+  stopPlay();
+  stepIdx = -1;
+  steps = [];
+  history = [];
+  witnessStatus = {};
+
+  nVal = BigInt(parseInt(document.getElementById('input-n').value) || 561);
+  if (nVal < 3n) { nVal = 3n; }
+
+  const wInput = document.getElementById('input-w').value.trim();
+  if (wInput) {
+    witnesses = wInput.split(',').map(s => BigInt(parseInt(s.trim()))).filter(w => w >= 2n && w < nVal);
+    if (!witnesses.length) witnesses = autoWitnesses(nVal);
+  } else {
+    witnesses = autoWitnesses(nVal);
+  }
+
+  const { s, d } = decompose(nVal);
+  sVal = s; dVal = d;
+
+  document.getElementById('stat-s').textContent = s;
+  document.getElementById('stat-d').textContent = d.toString();
+  document.getElementById('stat-rounds').textContent = '0';
+  document.getElementById('stat-squarings').textContent = '0';
+
+  // Step: decomposition
+  steps.push({
+    type: 'decompose',
+    desc: `n = ${nVal} → n−1 = ${nVal-1n} = 2^${s} × ${d}  (s=${s}, d=${d})`,
+    pseudoLine: 0,
+    chainData: null,
+  });
+
+  let totalSquarings = 0;
+  let compositeFound = false;
+  let compositeWitness = null;
+
+  for (const a of witnesses) {
+    if (a >= nVal) continue;
+
+    // Compute squaring chain
+    let chain = [];
+    let x = modPow(a, d, nVal);
+    chain.push({ val: x, label: `a^d`, type: 'start' });
+
+    // step: compute a^d
+    steps.push({
+      type: 'compute_ad',
+      witness: a,
+      x,
+      desc: `Witness a=${a}: compute a^d = ${a}^${d} mod ${nVal} = ${x}`,
+      pseudoLine: 2,
+      chainData: null,
+    });
+
+    if (x === 1n || x === nVal - 1n) {
+      chain.push({ val: x, label: `pass`, type: x === 1n ? 'one' : 'negone' });
+      steps.push({
+        type: 'early_pass',
+        witness: a,
+        x,
+        desc: `a^d mod n = ${x} ≡ ${x === 1n ? '1' : '−1'} mod n → witness a=${a} passes (no evidence of compositeness)`,
+        pseudoLine: 3,
+        chainData: { chain: [...chain], witness: a },
+      });
+      witnessStatus[a.toString()] = 'passed';
+      continue;
+    }
+
+    steps.push({
+      type: 'enter_loop',
+      witness: a,
+      x,
+      desc: `a^d = ${x}, not 1 or n−1=${nVal-1n} → enter squaring loop (s−1=${s-1} iterations)`,
+      pseudoLine: 4,
+      chainData: { chain: [...chain], witness: a },
+    });
+
+    let passed = false;
+    for (let r = 1; r < s; r++) {
+      x = x * x % nVal;
+      totalSquarings++;
+      const nodeType = x === 1n ? 'one' : x === nVal - 1n ? 'negone' : 'other';
+      chain.push({ val: x, label: `r=${r}`, type: nodeType });
+
+      steps.push({
+        type: 'squaring',
+        witness: a,
+        r,
+        x,
+        desc: `r=${r}: x = x² mod n = ${x}  ${x === nVal-1n ? '≡ −1 mod n → break (passes)' : x === 1n ? '≡ 1 mod n → COMPOSITE!' : ''}`,
+        pseudoLine: x === nVal - 1n ? 6 : 5,
+        chainData: { chain: [...chain], witness: a },
+      });
+
+      if (x === nVal - 1n) {
+        passed = true;
+        witnessStatus[a.toString()] = 'passed';
+        break;
+      }
+      if (x === 1n) { break; }
+    }
+
+    if (!passed) {
+      chain.push({ val: x, label: 'COMP', type: 'composite' });
+      steps.push({
+        type: 'composite',
+        witness: a,
+        x,
+        desc: `Squaring loop ended without seeing −1 → a=${a} is a COMPOSITE WITNESS. n=${nVal} is COMPOSITE!`,
+        pseudoLine: 7,
+        chainData: { chain: [...chain], witness: a },
+      });
+      witnessStatus[a.toString()] = 'composite';
+      compositeFound = true;
+      compositeWitness = a;
+      break;
+    }
+  }
+
+  if (!compositeFound) {
+    steps.push({
+      type: 'prime',
+      desc: `All ${witnesses.length} witnesses passed → n=${nVal} is PROBABLY PRIME  (error ≤ 4^{-${witnesses.length}})`,
+      pseudoLine: 8,
+      chainData: null,
+    });
+  } else {
+    steps.push({
+      type: 'final_composite',
+      desc: `DEFINITE COMPOSITE: Witness a=${compositeWitness} proved n=${nVal} is composite.`,
+      pseudoLine: 7,
+      chainData: null,
+    });
+  }
+
+  renderWitnessRow();
+  renderDecomp();
+  updateStatus('ready', `Ready — ${steps.length} steps`);
+  document.getElementById('step-counter').textContent = `0 / ${steps.length}`;
+  document.getElementById('result-badge').className = 'result-badge';
+  document.getElementById('error-prob').classList.remove('visible');
+  clearChain();
+  setActivePseudo(-1);
+  setExplain('Steps built. Press Play or Step →');
+}
+
+// ============================================================
+// RENDER
+// ============================================================
+function renderDecomp() {
+  document.getElementById('decomp-eq').innerHTML =
+    `n − 1 = <span class="hl-n">${nVal-1n}</span> = 2<sup><span class="hl-s">${sVal}</span></sup> &times; <span class="hl-d">${dVal}</span>
+    &nbsp;&nbsp;⟹&nbsp;&nbsp; s = <span class="hl-s">${sVal}</span>, d = <span class="hl-d">${dVal}</span>`;
+}
+
+function renderWitnessRow() {
+  const container = document.getElementById('witness-row');
+  container.innerHTML = witnesses.map(w => {
+    const wstr = w.toString();
+    const cls = witnessStatus[wstr] ? ` ${witnessStatus[wstr]}` : '';
+    return `<span class="witness-tag${cls}" id="wtag-${wstr}">a=${wstr}</span>`;
+  }).join('');
+}
+
+function updateWitnessTag(a, status) {
+  const el = document.getElementById(`wtag-${a}`);
+  if (el) {
+    el.className = `witness-tag ${status}`;
+  }
+}
+
+function setActivePseudo(lineIdx) {
+  for (let i = 0; i <= 8; i++) {
+    const el = document.getElementById(`pl${i}`);
+    if (el) el.classList.toggle('active', i === lineIdx);
+  }
+}
+
+function setExplain(text) {
+  document.getElementById('explain-text').textContent = text;
+}
+
+function updateStatus(state, text) {
+  const dot = document.getElementById('status-dot');
+  dot.className = `status-dot ${state}`;
+  document.getElementById('status-text').textContent = text;
+}
+
+function clearChain() {
+  const svg = document.getElementById('chain-svg');
+  svg.innerHTML = '';
+  document.getElementById('chain-witness-label').textContent = '—';
+}
+
+function renderChain(chainData) {
+  if (!chainData) return;
+  const { chain, witness } = chainData;
+  document.getElementById('chain-witness-label').textContent = `a = ${witness}`;
+
+  const svg = document.getElementById('chain-svg');
+  const W = 760, H = 160;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = '';
+
+  const nodeR = 28;
+  const n = chain.length;
+  const spacing = Math.min(110, (W - 40) / Math.max(n, 1));
+  const startX = 40 + (W - 40 - spacing * (n-1)) / 2;
+  const cy = H / 2;
+
+  // Color map
+  const colorMap = {
+    start: '#fbbf24',
+    one: '#38bdf8',
+    negone: '#c084fc',
+    other: '#475569',
+    composite: '#f87171',
+    pass: '#4ade80',
+  };
+
+  // Draw arrows
+  for (let i = 0; i < n - 1; i++) {
+    const x1 = startX + i * spacing + nodeR;
+    const x2 = startX + (i+1) * spacing - nodeR;
+    const y = cy;
+    // arrow line
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y);
+    line.setAttribute('x2', x2); line.setAttribute('y2', y);
+    line.setAttribute('stroke', '#2a3450'); line.setAttribute('stroke-width', '2');
+    svg.appendChild(line);
+    // arrowhead
+    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    const ax = x2, ay = y;
+    arrow.setAttribute('points', `${ax},${ay} ${ax-8},${ay-4} ${ax-8},${ay+4}`);
+    arrow.setAttribute('fill', '#2a3450');
+    svg.appendChild(arrow);
+    // label
+    if (i > 0) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', (x1 + x2) / 2);
+      t.setAttribute('y', cy - 14);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('fill', '#64748b');
+      t.setAttribute('font-size', '10');
+      t.setAttribute('font-family', 'JetBrains Mono, monospace');
+      t.textContent = '²';
+      svg.appendChild(t);
+    }
+  }
+
+  // Draw nodes
+  for (let i = 0; i < n; i++) {
+    const cx = startX + i * spacing;
+    const node = chain[i];
+    const col = colorMap[node.type] || '#475569';
+
+    // Glow circle
+    const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    glow.setAttribute('cx', cx); glow.setAttribute('cy', cy);
+    glow.setAttribute('r', nodeR + 4);
+    glow.setAttribute('fill', col);
+    glow.setAttribute('opacity', '0.12');
+    svg.appendChild(glow);
+
+    // Main circle
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    circle.setAttribute('cx', cx); circle.setAttribute('cy', cy);
+    circle.setAttribute('r', nodeR);
+    circle.setAttribute('fill', 'var(--surface3)');
+    circle.setAttribute('stroke', col);
+    circle.setAttribute('stroke-width', '2.5');
+    svg.appendChild(circle);
+
+    // Value text
+    const valStr = node.val.toString();
+    const dispVal = valStr.length > 6 ? valStr.slice(0,5)+'…' : valStr;
+    const vt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    vt.setAttribute('x', cx); vt.setAttribute('y', cy + 4);
+    vt.setAttribute('text-anchor', 'middle');
+    vt.setAttribute('fill', col);
+    vt.setAttribute('font-size', '11');
+    vt.setAttribute('font-weight', '700');
+    vt.setAttribute('font-family', 'JetBrains Mono, monospace');
+    vt.textContent = dispVal;
+    svg.appendChild(vt);
+
+    // Label below
+    const lt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    lt.setAttribute('x', cx); lt.setAttribute('y', cy + nodeR + 15);
+    lt.setAttribute('text-anchor', 'middle');
+    lt.setAttribute('fill', '#64748b');
+    lt.setAttribute('font-size', '9');
+    lt.setAttribute('font-family', 'JetBrains Mono, monospace');
+    lt.textContent = node.label;
+    svg.appendChild(lt);
+
+    // Special annotation
+    let annot = null;
+    if (node.val === 1n) annot = '≡1';
+    else if (node.val === nVal - 1n) annot = '≡−1';
+    if (annot) {
+      const at = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      at.setAttribute('x', cx); at.setAttribute('y', cy - nodeR - 7);
+      at.setAttribute('text-anchor', 'middle');
+      at.setAttribute('fill', col);
+      at.setAttribute('font-size', '10');
+      at.setAttribute('font-weight', '700');
+      at.setAttribute('font-family', 'JetBrains Mono, monospace');
+      at.textContent = annot;
+      svg.appendChild(at);
+    }
+  }
+}
+
+function addHistory(step, idx) {
+  const witness = step.witness != null ? step.witness.toString() : '—';
+  const val = step.x != null ? step.x.toString() : '—';
+  let result = '—';
+  let cls = '';
+  if (step.type === 'composite') { result = 'COMPOSITE'; cls = 'td-composite'; }
+  else if (step.type === 'early_pass' || step.type === 'squaring' && step.x === nVal - 1n) { result = 'pass ✓'; cls = 'td-passed'; }
+  else if (step.type === 'prime') { result = 'PRIME'; cls = 'td-passed'; }
+  else { result = '—'; cls = 'td-muted'; }
+
+  history.push({ idx, witness, val, result, cls });
+  if (history.length > 30) history.shift();
+
+  const tbody = document.getElementById('history-body');
+  tbody.innerHTML = history.slice().reverse().map((h, i) => {
+    const hl = i === 0 ? ' highlighted' : '';
+    return `<tr class="${hl}" onclick="jumpToStep(${h.idx})">
+      <td class="td-muted">${h.idx+1}</td>
+      <td>${h.witness}</td>
+      <td class="td-muted" style="font-size:0.65rem">${h.val.length > 8 ? h.val.slice(0,7)+'…' : h.val}</td>
+      <td class="${h.cls}">${h.result}</td>
+    </tr>`;
+  }).join('');
+}
+
+function jumpToStep(idx) {
+  if (steps.length === 0) return;
+  stopPlay();
+  stepIdx = idx - 1;
+  stepForward();
+}
+
+// ============================================================
+// STEP EXECUTION
+// ============================================================
+function applyStep(step, idx) {
+  setActivePseudo(step.pseudoLine);
+  setExplain(step.desc);
+  addHistory(step, idx);
+  document.getElementById('step-counter').textContent = `${idx+1} / ${steps.length}`;
+
+  if (step.chainData) {
+    renderChain(step.chainData);
+  }
+
+  if (step.type === 'compute_ad' || step.type === 'enter_loop' || step.type === 'squaring' || step.type === 'composite' || step.type === 'early_pass') {
+    const wstr = step.witness.toString();
+    // Mark current
+    witnesses.forEach(w => {
+      const ws = w.toString();
+      if (!witnessStatus[ws]) witnessStatus[ws] = '';
+    });
+    // Temporarily highlight current
+    const prevStatus = witnessStatus[wstr];
+    witnessStatus[wstr] = 'current';
+    renderWitnessRow();
+    witnessStatus[wstr] = prevStatus || '';
+  }
+
+  // Apply final statuses
+  if (step.type === 'early_pass') {
+    witnessStatus[step.witness.toString()] = 'passed';
+    renderWitnessRow();
+  }
+  if (step.type === 'composite') {
+    witnessStatus[step.witness.toString()] = 'composite';
+    renderWitnessRow();
+  }
+  if (step.type === 'squaring' && step.x === nVal - 1n) {
+    witnessStatus[step.witness.toString()] = 'passed';
+    renderWitnessRow();
+  }
+
+  // Update squarings counter
+  let sq = 0;
+  for (let i = 0; i <= idx; i++) {
+    if (steps[i].type === 'squaring') sq++;
+  }
+  document.getElementById('stat-squarings').textContent = sq;
+
+  // Rounds done
+  let rnd = 0;
+  for (let i = 0; i <= idx; i++) {
+    if (steps[i].type === 'early_pass' || steps[i].type === 'composite') rnd++;
+    if (steps[i].type === 'squaring' && steps[i].x === nVal - 1n) rnd++;
+  }
+  document.getElementById('stat-rounds').textContent = rnd;
+
+  // Final result
+  if (step.type === 'prime') {
+    const badge = document.getElementById('result-badge');
+    badge.className = 'result-badge prime';
+    badge.textContent = `✓ PROBABLY PRIME  (error ≤ 4⁻${witnesses.length} ≈ ${(4 ** -witnesses.length).toExponential(1)})`;
+    showErrorProb(witnesses.length);
+    updateStatus('done', 'Done — Probably Prime');
+    stopPlay();
+  }
+
+  if (step.type === 'final_composite' || step.type === 'composite') {
+    const badge = document.getElementById('result-badge');
+    badge.className = 'result-badge composite';
+    badge.textContent = `✗ DEFINITELY COMPOSITE`;
+    document.getElementById('error-prob').classList.remove('visible');
+    if (step.type === 'final_composite') {
+      updateStatus('done', 'Done — Composite');
+      stopPlay();
+    }
+  }
+}
+
+function showErrorProb(k) {
+  const ep = document.getElementById('error-prob');
+  ep.classList.add('visible');
+  const prob = Math.pow(4, -k);
+  const confidence = (1 - prob) * 100;
+  const barWidth = Math.min(100, confidence);
+  document.getElementById('prob-bar').style.width = barWidth + '%';
+  document.getElementById('prob-text').textContent =
+    `k=${k} rounds → Pr[error] ≤ 4⁻${k} ≈ ${prob.toExponential(2)} &nbsp;|&nbsp; Confidence ≈ ${confidence.toFixed(6)}%`;
+}
+
+// ============================================================
+// PLAYBACK CONTROL
+// ============================================================
+function stepForward() {
+  if (steps.length === 0) { buildSteps(); return; }
+  if (stepIdx >= steps.length - 1) return;
+  stepIdx++;
+  applyStep(steps[stepIdx], stepIdx);
+}
+
+function playPause() {
+  if (steps.length === 0) { buildSteps(); return; }
+  if (playing) {
+    stopPlay();
+  } else {
+    startPlay();
+  }
+}
+
+function startPlay() {
+  if (stepIdx >= steps.length - 1) return;
+  playing = true;
+  document.getElementById('btn-play').textContent = '⏸ Pause';
+  updateStatus('playing', 'Playing…');
+  scheduleNext();
+}
+
+function stopPlay() {
+  playing = false;
+  clearTimeout(playTimer);
+  document.getElementById('btn-play').textContent = '▶ Play';
+  if (stepIdx >= 0 && stepIdx < steps.length) {
+    // keep status as-is unless done
+  }
+}
+
+function scheduleNext() {
+  if (!playing) return;
+  if (stepIdx >= steps.length - 1) { stopPlay(); updateStatus('done', 'Done'); return; }
+  const delay = 900 / speed;
+  playTimer = setTimeout(() => {
+    stepForward();
+    scheduleNext();
+  }, delay);
+}
+
+function resetAnim() {
+  stopPlay();
+  stepIdx = -1;
+  history = [];
+  Object.keys(witnessStatus).forEach(k => witnessStatus[k] = '');
+  renderWitnessRow();
+  clearChain();
+  setActivePseudo(-1);
+  setExplain('Reset. Press Play or Step →');
+  updateStatus('ready', 'Ready');
+  document.getElementById('step-counter').textContent = `0 / ${steps.length}`;
+  document.getElementById('result-badge').className = 'result-badge';
+  document.getElementById('error-prob').classList.remove('visible');
+  document.getElementById('stat-rounds').textContent = '0';
+  document.getElementById('stat-squarings').textContent = '0';
+  document.getElementById('history-body').innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:12px">No history yet</td></tr>';
+}
+
+// ============================================================
+// SPEED SLIDER
+// ============================================================
+document.getElementById('speed-slider').addEventListener('input', function() {
+  const idx = parseInt(this.value) - 1;
+  speed = speedValues[idx];
+  document.getElementById('speed-display').textContent = speed + '×';
+});
+
+// ============================================================
+// PRESETS
+// ============================================================
+function loadPreset(n, w) {
+  document.getElementById('input-n').value = n;
+  document.getElementById('input-w').value = w;
+  buildSteps();
+}
+
+// ============================================================
+// EDUCATIONAL TOGGLE
+// ============================================================
+function toggleEdu(header) {
+  header.classList.toggle('open');
+  header.nextElementSibling.classList.toggle('open');
+}
+
+// ============================================================
+// INIT
+// ============================================================
+buildSteps();
+</script>
+</body>
+</html>

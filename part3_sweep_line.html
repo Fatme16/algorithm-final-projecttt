@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Part 3: Line Segment Intersection (Sweep Line)</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a0d12;
+    --surface: #111520;
+    --surface2: #171d2c;
+    --surface3: #1e2638;
+    --border: #2a3450;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #4ade80;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --orange: #fb923c;
+    --purple: #c084fc;
+    --pink: #f472b6;
+    --glow-blue: 0 0 20px rgba(56,189,248,0.3);
+    --glow-green: 0 0 20px rgba(74,222,128,0.3);
+    --glow-red: 0 0 20px rgba(248,113,113,0.3);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,0.15) 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 60%, rgba(255,255,255,0.1) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 15%, rgba(255,255,255,0.12) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 80%, rgba(255,255,255,0.08) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 50%, rgba(255,255,255,0.1) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    background: linear-gradient(135deg, #0d1220 0%, #111827 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    z-index: 10;
+  }
+
+  .header-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    box-shadow: var(--glow-blue);
+    flex-shrink: 0;
+  }
+
+  .header-info h1 {
+    font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  .header-info p {
+    font-size: 0.78rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; margin-top: 2px;
+  }
+
+  .badge {
+    margin-left: auto;
+    background: linear-gradient(135deg, rgba(56,189,248,0.15), rgba(129,140,248,0.15));
+    border: 1px solid rgba(56,189,248,0.3);
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.05em;
+  }
+
+  .main-layout {
+    display: flex;
+    height: calc(100vh - 70px);
+    position: relative;
+    z-index: 1;
+  }
+
+  .left-panel {
+    width: 420px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .left-panel::-webkit-scrollbar { width: 4px; }
+  .left-panel::-webkit-scrollbar-track { background: var(--surface); }
+  .left-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .input-row {
+    display: flex; gap: 8px; margin-bottom: 8px;
+  }
+
+  .input-label {
+    font-size: 0.75rem; color: var(--muted); margin-bottom: 5px; font-family: 'JetBrains Mono', monospace;
+  }
+
+  input[type="number"], input[type="text"] {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    width: 100%;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  input[type="number"]:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(56,189,248,0.15);
+  }
+
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .preset-btn {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 6px;
+    border-radius: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .preset-btn:hover {
+    background: var(--surface2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .preset-btn .pnum { font-weight: 700; font-size: 0.82rem; display: block; }
+  .preset-btn .plabel { font-size: 0.62rem; color: var(--muted); margin-top: 1px; display: block; }
+
+  .speed-row {
+    display: flex; align-items: center; gap: 10px;
+  }
+
+  .speed-label {
+    font-size: 0.72rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; white-space: nowrap;
+  }
+
+  input[type="range"] {
+    flex: 1; accent-color: var(--accent); cursor: pointer;
+  }
+
+  .btn-row {
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+
+  .btn {
+    flex: 1; min-width: 60px;
+    padding: 9px 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface3);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  .btn:hover { background: var(--surface2); border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: linear-gradient(135deg, rgba(56,189,248,0.2), rgba(129,140,248,0.2)); border-color: var(--accent); color: var(--accent); }
+  .btn.primary:hover { background: linear-gradient(135deg, rgba(56,189,248,0.35), rgba(129,140,248,0.35)); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .step-counter {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+  }
+
+  .step-counter .sc-label { font-size: 0.7rem; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .step-counter .sc-val { font-size: 0.88rem; font-weight: 700; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+
+  .status-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .status-idle { background: rgba(100,116,139,0.2); color: var(--muted); border: 1px solid rgba(100,116,139,0.3); }
+  .status-ready { background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); }
+  .status-playing { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+  .status-paused { background: rgba(251,191,36,0.15); color: var(--yellow); border: 1px solid rgba(251,191,36,0.3); }
+  .status-done { background: rgba(192,132,252,0.15); color: var(--purple); border: 1px solid rgba(192,132,252,0.3); }
+
+  .step-explain {
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 54px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* History table */
+  .history-container {
+    max-height: 160px;
+    overflow-y: auto;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  .history-container::-webkit-scrollbar { width: 4px; }
+  .history-container::-webkit-scrollbar-track { background: var(--surface3); }
+  .history-container::-webkit-scrollbar-thumb { background: var(--border); }
+
+  table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; }
+  thead th { padding: 6px 8px; color: var(--muted); text-align: left; font-weight: 600; letter-spacing: 0.06em; border-bottom: 1px solid var(--border); background: var(--surface3); }
+  tbody td { padding: 5px 8px; border-bottom: 1px solid rgba(42,52,80,0.5); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr.highlight-row td { background: rgba(56,189,248,0.08); }
+  tbody tr:hover td { background: var(--surface2); }
+
+  /* Right panel */
+  .right-panel {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    gap: 16px;
+  }
+
+  .right-panel::-webkit-scrollbar { width: 4px; }
+  .right-panel::-webkit-scrollbar-track { background: var(--bg); }
+  .right-panel::-webkit-scrollbar-thumb { background: var(--border); }
+
+  /* SVG canvas */
+  .canvas-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .canvas-wrapper svg {
+    width: 100%;
+    display: block;
+  }
+
+  .canvas-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .canvas-toolbar .ct-right { display: flex; gap: 10px; align-items: center; }
+
+  /* Legend */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .legend-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.68rem; color: var(--muted); font-family: 'JetBrains Mono', monospace;
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-line {
+    width: 18px; height: 3px; border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Pseudocode */
+  .pseudo-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .pseudo-header {
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .pseudo-lines {
+    padding: 8px 0;
+  }
+
+  .pseudo-line {
+    padding: 4px 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--muted);
+    border-left: 3px solid transparent;
+    display: flex; gap: 12px;
+    transition: all 0.2s;
+    position: relative;
+    cursor: default;
+  }
+
+  .pseudo-line:hover { background: var(--surface2); }
+
+  .pseudo-line.active {
+    background: rgba(56,189,248,0.08);
+    border-left: 3px solid var(--accent);
+    color: var(--text);
+  }
+
+  .pseudo-line .ln { color: rgba(100,116,139,0.5); font-size: 0.7rem; user-select: none; min-width: 20px; }
+
+  .pseudo-line .tooltip {
+    display: none;
+    position: absolute;
+    left: 100%;
+    top: 0;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.7rem;
+    color: var(--text);
+    white-space: nowrap;
+    z-index: 100;
+    margin-left: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    max-width: 300px;
+    white-space: normal;
+  }
+
+  .pseudo-line:hover .tooltip { display: block; }
+
+  /* Info cards */
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+
+  .info-card .ic-label {
+    font-size: 0.66rem; color: var(--muted); font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px;
+  }
+
+  .info-card .ic-val {
+    font-size: 1.1rem; font-weight: 700; color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .info-card .ic-sub {
+    font-size: 0.65rem; color: var(--muted); margin-top: 2px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Concept box */
+  .concept-box {
+    background: linear-gradient(135deg, rgba(56,189,248,0.06), rgba(129,140,248,0.06));
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .concept-box h3 {
+    font-size: 0.8rem; font-weight: 700; color: var(--accent); margin-bottom: 8px;
+    text-transform: uppercase; letter-spacing: 0.07em;
+  }
+
+  .concept-box p {
+    font-size: 0.78rem; color: var(--muted); line-height: 1.65;
+  }
+
+  .concept-box p + p { margin-top: 6px; }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .tag-blue { background: rgba(56,189,248,0.15); color: var(--accent); }
+  .tag-purple { background: rgba(192,132,252,0.15); color: var(--purple); }
+  .tag-green { background: rgba(74,222,128,0.15); color: var(--green); }
+  .tag-orange { background: rgba(251,146,60,0.15); color: var(--orange); }
+
+  /* Draw mode */
+  .draw-hint {
+    font-size: 0.72rem; color: var(--yellow); font-family: 'JetBrains Mono', monospace;
+    background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.2);
+    border-radius: 6px; padding: 6px 10px; text-align: center;
+  }
+
+  /* Active segment list */
+  .active-seg-list {
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  .active-seg-item {
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.73rem;
+    padding: 4px 8px; border-radius: 5px; border: 1px solid var(--border);
+    background: var(--surface3);
+  }
+
+  .active-seg-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+  @media (max-width: 980px) {
+    .main-layout { flex-direction: column; height: auto; }
+    .left-panel { width: 100%; max-height: none; }
+    .right-panel { min-height: 600px; }
+    .info-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">📐</div>
+  <div class="header-info">
+    <h1>Line Segment Intersection — Sweep Line</h1>
+    <p>Bentley-Ottmann Algorithm · O((n + k) log n) · CLO-4</p>
+  </div>
+  <div class="badge">PART 3 / 4</div>
+</header>
+
+<div class="main-layout">
+
+  <!-- ====== LEFT PANEL ====== -->
+  <div class="left-panel">
+
+    <!-- Input -->
+    <div class="section">
+      <div class="section-title">✏️ Custom Segments</div>
+      <div class="input-label">Each line: x1,y1,x2,y2 (coords 0–100)</div>
+      <textarea id="seg-input" rows="5" style="
+        background:var(--surface3); border:1px solid var(--border); color:var(--text);
+        padding:8px 12px; border-radius:8px; font-family:'JetBrains Mono',monospace;
+        font-size:0.78rem; width:100%; outline:none; resize:vertical; line-height:1.5;
+      ">10,80,90,20
+20,20,80,80
+15,50,85,50
+50,10,50,90
+30,70,70,30</textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn primary" onclick="loadCustom()">Load Segments</button>
+        <button class="btn" onclick="toggleDrawMode()" id="draw-btn">🖊 Draw Mode</button>
+      </div>
+      <div id="draw-hint" class="draw-hint" style="margin-top:8px;display:none;">
+        Click to place segment start, click again for end. Press Esc to cancel.
+      </div>
+    </div>
+
+    <!-- Presets -->
+    <div class="section">
+      <div class="section-title">⚡ Preset Examples</div>
+      <div class="preset-grid">
+        <button class="preset-btn" onclick="loadPreset('simple')">
+          <span class="pnum">P1</span>
+          <span class="plabel">Simple Cross</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('grid')">
+          <span class="pnum">P2</span>
+          <span class="plabel">Grid 3×3</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('star')">
+          <span class="pnum">P3</span>
+          <span class="plabel">Star Burst</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('nointer')">
+          <span class="pnum">P4</span>
+          <span class="plabel">No Intersect</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('many')">
+          <span class="pnum">P5</span>
+          <span class="plabel">Dense (8 segs)</span>
+        </button>
+        <button class="preset-btn" onclick="loadPreset('parallel')">
+          <span class="pnum">P6</span>
+          <span class="plabel">Near-Parallel</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Speed & Playback -->
+    <div class="section">
+      <div class="section-title">🎛️ Speed</div>
+      <div class="speed-row" style="margin-bottom:10px;">
+        <span class="speed-label">0.25×</span>
+        <input type="range" id="speed-slider" min="1" max="8" step="1" value="4">
+        <span class="speed-label">4×</span>
+        <span id="speed-val" class="speed-label" style="color:var(--accent);min-width:30px;">1×</span>
+      </div>
+
+      <div class="step-counter" style="margin-bottom:8px;">
+        <span class="sc-label">STEP</span>
+        <span class="sc-val" id="step-display">0 / 0</span>
+        <span id="status-badge" class="status-badge status-idle">IDLE</span>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button class="btn primary" id="btn-build" onclick="buildSteps()">Build Steps</button>
+        <button class="btn" id="btn-step" onclick="stepForward()" disabled>Step ▶</button>
+        <button class="btn" id="btn-play" onclick="playPause()" disabled>Play ▶</button>
+        <button class="btn" id="btn-reset" onclick="resetViz()" disabled>Reset ↺</button>
+      </div>
+
+      <div class="step-explain" id="step-explain">Load segments and press Build Steps to begin.</div>
+    </div>
+
+    <!-- Active Segments -->
+    <div class="section">
+      <div class="section-title">📋 Active Segment Structure</div>
+      <div id="active-seg-list" class="active-seg-list">
+        <span style="font-size:0.72rem;color:var(--muted);font-family:'JetBrains Mono',monospace;">No active segments yet.</span>
+      </div>
+    </div>
+
+    <!-- Event History -->
+    <div class="section">
+      <div class="section-title">📜 Event Log</div>
+      <div class="history-container">
+        <table>
+          <thead><tr><th>#</th><th>X</th><th>Type</th><th>Seg(s)</th><th>Result</th></tr></thead>
+          <tbody id="history-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Counters -->
+    <div class="section">
+      <div class="section-title">📊 Counters</div>
+      <div class="info-grid">
+        <div class="info-card">
+          <div class="ic-label">Segments (n)</div>
+          <div class="ic-val" id="cnt-n">0</div>
+          <div class="ic-sub">input lines</div>
+        </div>
+        <div class="info-card">
+          <div class="ic-label">Events</div>
+          <div class="ic-val" id="cnt-events">0</div>
+          <div class="ic-sub">processed</div>
+        </div>
+        <div class="info-card">
+          <div class="ic-label">Intersections (k)</div>
+          <div class="ic-val" id="cnt-k" style="color:var(--green);">0</div>
+          <div class="ic-sub">found so far</div>
+        </div>
+        <div class="info-card">
+          <div class="ic-label">Comparisons</div>
+          <div class="ic-val" id="cnt-cmp">0</div>
+          <div class="ic-sub">cross products</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <!-- ====== END LEFT PANEL ====== -->
+
+  <!-- ====== RIGHT PANEL ====== -->
+  <div class="right-panel">
+
+    <!-- Concept overview -->
+    <div class="concept-box">
+      <h3>🔑 Key Concept: Bentley-Ottmann Sweep Line</h3>
+      <p>
+        A vertical sweep line moves left→right. We maintain an <span class="tag tag-blue">ordered active set</span> of
+        segments currently crossing it. We process three event types:
+        <span class="tag tag-green">START</span> (insert segment),
+        <span class="tag tag-orange">END</span> (remove segment), and
+        <span class="tag tag-purple">INTERSECTION</span> (swap neighbors).
+      </p>
+      <p>
+        Complexity: <strong style="color:var(--accent)">O((n + k) log n)</strong> time,
+        <strong style="color:var(--accent2)">O(n + k)</strong> space, where <em>n</em> = segments and
+        <em>k</em> = intersections. Correctness relies on the fact that intersecting segments must be
+        <em>adjacent</em> in the active set just before they cross.
+      </p>
+    </div>
+
+    <!-- Canvas -->
+    <div class="canvas-wrapper">
+      <div class="canvas-toolbar">
+        <span id="canvas-label" style="color:var(--accent);font-weight:700;">Sweep Line Visualization</span>
+        <div class="ct-right">
+          <span id="sweep-x-label" style="color:var(--muted);">Sweep X: —</span>
+          <span id="event-type-label" style="color:var(--muted);">Event: —</span>
+        </div>
+      </div>
+      <svg id="viz-svg" viewBox="0 0 700 420" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8" opacity="0.7"/>
+          </marker>
+        </defs>
+        <rect width="700" height="420" fill="var(--surface)"/>
+        <!-- Grid lines -->
+        <g id="grid-layer" opacity="0.12">
+          <!-- Generated by JS -->
+        </g>
+        <g id="seg-layer"></g>
+        <g id="intersection-layer"></g>
+        <g id="sweep-layer"></g>
+        <g id="label-layer"></g>
+      </svg>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:#38bdf8;"></div> Active segment</div>
+        <div class="legend-item"><div class="legend-line" style="background:#64748b;"></div> Inactive segment</div>
+        <div class="legend-item"><div class="legend-line" style="background:#4ade80;"></div> Current event segment</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f87171;box-shadow:0 0 6px #f87171;"></div> Intersection point</div>
+        <div class="legend-item"><div class="legend-line" style="background:#fbbf24;width:2px;height:14px;"></div> Sweep line</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#c084fc;"></div> Event point</div>
+      </div>
+    </div>
+
+    <!-- Cross product panel -->
+    <div id="cross-panel" style="display:none;" class="pseudo-block">
+      <div class="pseudo-header">
+        <span>🔢 Orientation Test (Cross Product)</span>
+        <span id="cross-result-tag" class="tag tag-blue">—</span>
+      </div>
+      <div style="padding:12px 16px;font-family:'JetBrains Mono',monospace;font-size:0.8rem;color:var(--muted);line-height:1.8;">
+        <div id="cross-formula">
+          Testing segments for intersection using cross product method.
+        </div>
+        <div id="cross-conclusion" style="margin-top:8px;color:var(--text);"></div>
+      </div>
+    </div>
+
+    <!-- Pseudocode -->
+    <div class="pseudo-block">
+      <div class="pseudo-header">
+        <span>📄 Pseudocode — Bentley-Ottmann (Simplified)</span>
+        <span class="tag tag-blue">de Berg et al., Ch. 2</span>
+      </div>
+      <div class="pseudo-lines" id="pseudo-lines">
+        <div class="pseudo-line" id="pl-0"><span class="ln">1</span><span>SWEEP-LINE-INTERSECT(S):</span><div class="tooltip">Main algorithm entry. S = set of n segments.</div></div>
+        <div class="pseudo-line" id="pl-1"><span class="ln">2</span><span>&nbsp;&nbsp;Q ← event queue (all 2n endpoints)</span><div class="tooltip">Priority queue sorted by x-coordinate.</div></div>
+        <div class="pseudo-line" id="pl-2"><span class="ln">3</span><span>&nbsp;&nbsp;T ← empty ordered active set</span><div class="tooltip">Balanced BST of segments ordered by y at sweep line.</div></div>
+        <div class="pseudo-line" id="pl-3"><span class="ln">4</span><span>&nbsp;&nbsp;while Q is not empty:</span><div class="tooltip">Process events left-to-right.</div></div>
+        <div class="pseudo-line" id="pl-4"><span class="ln">5</span><span>&nbsp;&nbsp;&nbsp;&nbsp;p ← next event from Q</span><div class="tooltip">Dequeue leftmost unprocessed event point.</div></div>
+        <div class="pseudo-line" id="pl-5"><span class="ln">6</span><span>&nbsp;&nbsp;&nbsp;&nbsp;if p is LEFT endpoint of seg s:</span><div class="tooltip">Segment starting event.</div></div>
+        <div class="pseudo-line" id="pl-6"><span class="ln">7</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;INSERT s into T</span><div class="tooltip">Add s to active set at correct y position.</div></div>
+        <div class="pseudo-line" id="pl-7"><span class="ln">8</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;check s with neighbors in T</span><div class="tooltip">Test s against its upper and lower neighbors for intersection.</div></div>
+        <div class="pseudo-line" id="pl-8"><span class="ln">9</span><span>&nbsp;&nbsp;&nbsp;&nbsp;if p is RIGHT endpoint of seg s:</span><div class="tooltip">Segment ending event.</div></div>
+        <div class="pseudo-line" id="pl-9"><span class="ln">10</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;let r = above(s,T), t = below(s,T)</span><div class="tooltip">Find the neighbors that will now be adjacent after removal.</div></div>
+        <div class="pseudo-line" id="pl-10"><span class="ln">11</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;DELETE s from T</span><div class="tooltip">Remove s; r and t become direct neighbors.</div></div>
+        <div class="pseudo-line" id="pl-11"><span class="ln">12</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;if r and t intersect to right: add to Q</span><div class="tooltip">Now that s is gone, r and t may intersect — check and queue.</div></div>
+        <div class="pseudo-line" id="pl-12"><span class="ln">13</span><span>&nbsp;&nbsp;&nbsp;&nbsp;if p is INTERSECTION of s₁ and s₂:</span><div class="tooltip">Two previously adjacent segments have crossed.</div></div>
+        <div class="pseudo-line" id="pl-13"><span class="ln">14</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;report intersection p</span><div class="tooltip">Output this intersection point.</div></div>
+        <div class="pseudo-line" id="pl-14"><span class="ln">15</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;SWAP s₁ and s₂ in T</span><div class="tooltip">Their order in T flips at the crossing point.</div></div>
+        <div class="pseudo-line" id="pl-15"><span class="ln">16</span><span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;check new neighbors for further intersections</span><div class="tooltip">After swap, check each segment with its new neighbor.</div></div>
+      </div>
+    </div>
+
+    <!-- Complexity -->
+    <div class="concept-box" style="border-color:rgba(192,132,252,0.2);background:linear-gradient(135deg,rgba(192,132,252,0.05),rgba(129,140,248,0.05));">
+      <h3 style="color:var(--purple);">📈 Complexity Analysis</h3>
+      <p>
+        <strong style="color:var(--accent)">Time:</strong> O((n + k) log n) — each event takes O(log n) for BST operations.
+        Total events = 2n (endpoints) + k (intersections), giving O((n+k) log n).
+      </p>
+      <p>
+        <strong style="color:var(--green)">Space:</strong> O(n + k) — the event queue holds at most O(n + k) events,
+        and the active set holds at most O(n) segments at once.
+      </p>
+      <p>
+        <strong style="color:var(--yellow)">Orientation Test:</strong> Given three points P, Q, R, the cross product
+        (Q−P)×(R−P) determines if they are <em>counter-clockwise</em>, <em>clockwise</em>, or <em>collinear</em>.
+        Two segments intersect iff their endpoints straddle each other (mixed orientations).
+      </p>
+    </div>
+
+  </div>
+  <!-- ====== END RIGHT PANEL ====== -->
+
+</div>
+
+<script>
+// ========================================================
+// CONSTANTS & STATE
+// ========================================================
+const COLORS = [
+  '#38bdf8','#818cf8','#4ade80','#f87171','#fbbf24','#fb923c','#c084fc','#f472b6',
+  '#67e8f9','#a78bfa','#86efac','#fca5a5'
+];
+
+const SVG_W = 700, SVG_H = 420;
+const PAD = 50; // padding inside SVG for coord mapping
+
+let segments = [];       // [{x1,y1,x2,y2,id,color}, ...]
+let steps = [];          // animation steps
+let currentStep = -1;
+let playing = false;
+let playTimer = null;
+let drawMode = false;
+let drawStart = null;
+let drawSegments = [];   // segments built in draw mode
+let cmpCount = 0;
+let eventsProcessed = 0;
+let intersectionsFound = 0;
+
+// ========================================================
+// COORDINATE MAPPING
+// ========================================================
+function toSVG(x, y) {
+  return {
+    sx: PAD + (x / 100) * (SVG_W - 2 * PAD),
+    sy: SVG_H - PAD - (y / 100) * (SVG_H - 2 * PAD)
+  };
+}
+
+// ========================================================
+// PRESETS
+// ========================================================
+const PRESETS = {
+  simple: [
+    [10,80,90,20],
+    [10,20,90,80],
+    [50,95,50,5]
+  ],
+  grid: [
+    [20,20,80,20],[20,50,80,50],[20,80,80,80],
+    [20,20,20,80],[50,20,50,80],[80,20,80,80]
+  ],
+  star: [
+    [50,90,50,10],
+    [10,30,90,70],
+    [10,70,90,30],
+    [5,50,95,50],
+    [20,10,80,90]
+  ],
+  nointer: [
+    [10,20,40,60],
+    [50,70,80,80],
+    [60,10,90,40],
+    [15,85,35,90]
+  ],
+  many: [
+    [10,80,90,20],[20,20,80,80],[15,50,85,50],
+    [50,10,50,90],[30,70,70,30],[5,40,95,60],
+    [40,5,60,95],[25,25,75,75]
+  ],
+  parallel: [
+    [10,40,90,45],
+    [10,55,90,50],
+    [10,25,90,70],
+    [30,10,70,90]
+  ]
+};
+
+function loadPreset(name) {
+  const data = PRESETS[name];
+  const lines = data.map(r => r.join(',')).join('\n');
+  document.getElementById('seg-input').value = lines;
+  loadCustom();
+}
+
+function loadCustom() {
+  const raw = document.getElementById('seg-input').value.trim().split('\n');
+  const segs = [];
+  for (let i = 0; i < raw.length; i++) {
+    const parts = raw[i].trim().split(/[,\s]+/).map(Number);
+    if (parts.length === 4 && parts.every(v => !isNaN(v))) {
+      segs.push({x1:parts[0],y1:parts[1],x2:parts[2],y2:parts[3],id:i,color:COLORS[i%COLORS.length]});
+    }
+  }
+  if (segs.length < 2) { alert('Need at least 2 valid segments (x1,y1,x2,y2 per line)'); return; }
+  segments = segs;
+  resetViz();
+  renderSegments(segments, -1, []);
+  document.getElementById('cnt-n').textContent = segs.length;
+  setStatus('ready');
+  document.getElementById('step-explain').textContent = `Loaded ${segs.length} segments. Press "Build Steps" to run the sweep.`;
+  document.getElementById('btn-build').disabled = false;
+  document.getElementById('btn-reset').disabled = false;
+}
+
+// ========================================================
+// GEOMETRY
+// ========================================================
+function cross(ax,ay, bx,by, cx,cy) {
+  return (bx-ax)*(cy-ay) - (by-ay)*(cx-ax);
+}
+
+function orientation(ax,ay,bx,by,cx,cy) {
+  const c = cross(ax,ay,bx,by,cx,cy);
+  if (Math.abs(c)<1e-9) return 0;
+  return c > 0 ? 1 : -1;
+}
+
+function onSegment(ax,ay,bx,by,px,py) {
+  return Math.min(ax,bx)<=px && px<=Math.max(ax,bx) &&
+         Math.min(ay,by)<=py && py<=Math.max(ay,by);
+}
+
+function segmentsIntersect(s1, s2) {
+  cmpCount++;
+  const {x1:ax,y1:ay,x2:bx,y2:by} = s1;
+  const {x1:cx,y1:cy,x2:dx,y2:dy} = s2;
+  const d1 = orientation(cx,cy,dx,dy,ax,ay);
+  const d2 = orientation(cx,cy,dx,dy,bx,by);
+  const d3 = orientation(ax,ay,bx,by,cx,cy);
+  const d4 = orientation(ax,ay,bx,by,dx,dy);
+  if (((d1>0&&d2<0)||(d1<0&&d2>0)) && ((d3>0&&d4<0)||(d3<0&&d4>0))) return true;
+  if (d1===0 && onSegment(cx,cy,dx,dy,ax,ay)) return true;
+  if (d2===0 && onSegment(cx,cy,dx,dy,bx,by)) return true;
+  if (d3===0 && onSegment(ax,ay,bx,by,cx,cy)) return true;
+  if (d4===0 && onSegment(ax,ay,bx,by,dx,dy)) return true;
+  return false;
+}
+
+function intersectionPoint(s1, s2) {
+  const {x1:x1,y1:y1,x2:x2,y2:y2} = s1;
+  const {x1:x3,y1:y3,x2:x4,y2:y4} = s2;
+  const denom = (x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);
+  if (Math.abs(denom)<1e-9) return null;
+  const t = ((x1-x3)*(y3-y4)-(y1-y3)*(x3-x4))/denom;
+  return { x: x1+t*(x2-x1), y: y1+t*(y2-y1) };
+}
+
+// ========================================================
+// BUILD STEPS (Simplified Sweep Line for teaching)
+// ========================================================
+function buildSteps() {
+  if (!segments.length) return;
+  steps = [];
+  cmpCount = 0;
+  eventsProcessed = 0;
+  intersectionsFound = 0;
+  currentStep = -1;
+
+  // Build events
+  const events = [];
+  for (const s of segments) {
+    // Always make left endpoint first
+    let [lx,ly,rx,ry] = s.x1 < s.x2 ? [s.x1,s.y1,s.x2,s.y2] : [s.x2,s.y2,s.x1,s.y1];
+    events.push({type:'start', x:lx, y:ly, seg:s});
+    events.push({type:'end',   x:rx, y:ry, seg:s});
+  }
+  events.sort((a,b)=>a.x-b.x || (a.type==='start'?-1:1));
+
+  // Pre-compute all real intersections
+  const allIntersections = [];
+  for (let i=0;i<segments.length;i++) {
+    for (let j=i+1;j<segments.length;j++) {
+      if (segmentsIntersect(segments[i],segments[j])) {
+        const pt = intersectionPoint(segments[i],segments[j]);
+        if (pt) allIntersections.push({pt, s1:segments[i], s2:segments[j]});
+      }
+    }
+  }
+  allIntersections.sort((a,b)=>a.pt.x-b.pt.x);
+
+  // Merge intersection events with endpoint events
+  const fullEvents = [...events];
+  for (const ix of allIntersections) {
+    fullEvents.push({type:'intersection', x:ix.pt.x, y:ix.pt.y, seg:ix.s1, seg2:ix.s2, pt:ix.pt});
+  }
+  fullEvents.sort((a,b)=>{
+    if (Math.abs(a.x-b.x)>1e-6) return a.x-b.x;
+    const order = {start:0,intersection:1,end:2};
+    return (order[a.type]||1)-(order[b.type]||1);
+  });
+
+  document.getElementById('cnt-events').textContent = fullEvents.length;
+
+  // Step: initial state
+  steps.push({
+    type: 'init',
+    desc: `Algorithm initialized. ${segments.length} segments → ${events.length} endpoint events + ${allIntersections.length} intersection events queued.`,
+    sweepX: null,
+    activeSegs: [],
+    foundIntersections: [],
+    highlightSegs: [],
+    pseudoLine: 1,
+    crossPanel: null
+  });
+
+  // Step: show event queue
+  steps.push({
+    type: 'queue',
+    desc: `Event queue built with ${fullEvents.length} events, sorted by x-coordinate. Events: ${events.length/2} start + ${events.length/2} end + ${allIntersections.length} intersections.`,
+    sweepX: null,
+    activeSegs: [],
+    foundIntersections: [],
+    highlightSegs: [],
+    pseudoLine: 2,
+    crossPanel: null
+  });
+
+  // Simulate sweep
+  let active = [];
+  const found = [];
+
+  for (const ev of fullEvents) {
+    if (ev.type === 'start') {
+      active.push(ev.seg);
+      active.sort((a,b)=>{
+        const ya = a.y1 + (a.y2-a.y1)*(ev.x-a.x1)/(a.x2-a.x1||1);
+        const yb = b.y1 + (b.y2-b.y1)*(ev.x-b.x1)/(b.x2-b.x1||1);
+        return ya-yb;
+      });
+      eventsProcessed++;
+      // Check with neighbors
+      const idx = active.indexOf(ev.seg);
+      let neighborChecks = [];
+      if (idx>0) neighborChecks.push(active[idx-1]);
+      if (idx<active.length-1) neighborChecks.push(active[idx+1]);
+      steps.push({
+        type:'start',
+        desc:`START event at x=${ev.x.toFixed(1)}: Insert segment S${ev.seg.id+1} into active set. Active set now has ${active.length} segment(s). Checking against ${neighborChecks.length} neighbor(s).`,
+        sweepX: ev.x,
+        activeSegs: [...active],
+        foundIntersections: [...found],
+        highlightSegs: [ev.seg],
+        pseudoLine: 6,
+        eventType: 'START',
+        crossPanel: null
+      });
+      for (const nb of neighborChecks) {
+        cmpCount++;
+        const intersects = segmentsIntersect(ev.seg, nb);
+        const pt = intersects ? intersectionPoint(ev.seg, nb) : null;
+        steps.push({
+          type:'check',
+          desc:`Cross-product test: S${ev.seg.id+1} vs S${nb.id+1} → ${intersects ? '✅ INTERSECT detected → added to event queue' : '❌ No intersection'}`,
+          sweepX: ev.x,
+          activeSegs: [...active],
+          foundIntersections: [...found],
+          highlightSegs: [ev.seg, nb],
+          pseudoLine: 7,
+          eventType: 'CHECK',
+          crossPanel: {s1:ev.seg, s2:nb, intersects, pt}
+        });
+      }
+    } else if (ev.type === 'end') {
+      const idx = active.indexOf(ev.seg);
+      let above = null, below = null;
+      if (idx>0) below = active[idx-1];
+      if (idx<active.length-1) above = active[idx+1];
+      active.splice(idx,1);
+      eventsProcessed++;
+      steps.push({
+        type:'end',
+        desc:`END event at x=${ev.x.toFixed(1)}: Remove segment S${ev.seg.id+1} from active set. ${above&&below ? `New neighbors S${below.id+1} and S${above.id+1} must be checked.` : 'No new neighbor pair created.'}`,
+        sweepX: ev.x,
+        activeSegs: [...active],
+        foundIntersections: [...found],
+        highlightSegs: above&&below ? [above,below] : [ev.seg],
+        pseudoLine: 10,
+        eventType: 'END',
+        crossPanel: null
+      });
+      if (above && below) {
+        cmpCount++;
+        const intersects = segmentsIntersect(above, below);
+        const pt = intersects ? intersectionPoint(above, below) : null;
+        steps.push({
+          type:'check',
+          desc:`After removal: check new neighbors S${below.id+1} vs S${above.id+1} → ${intersects ? '✅ future INTERSECT queued' : '❌ No intersection'}`,
+          sweepX: ev.x,
+          activeSegs: [...active],
+          foundIntersections: [...found],
+          highlightSegs: [above, below],
+          pseudoLine: 11,
+          eventType: 'CHECK',
+          crossPanel: {s1:above, s2:below, intersects, pt}
+        });
+      }
+    } else if (ev.type === 'intersection') {
+      found.push(ev.pt);
+      intersectionsFound++;
+      // Swap in active set
+      const i1 = active.indexOf(ev.seg), i2 = active.indexOf(ev.seg2);
+      if (i1!==-1 && i2!==-1) {
+        [active[i1],active[i2]] = [active[i2],active[i1]];
+      }
+      steps.push({
+        type:'intersection',
+        desc:`INTERSECTION at (${ev.pt.x.toFixed(1)}, ${ev.pt.y.toFixed(1)}): S${ev.seg.id+1} ∩ S${ev.seg2.id+1} — reported! Swapping their order in active set. Total found: ${found.length}.`,
+        sweepX: ev.x,
+        activeSegs: [...active],
+        foundIntersections: [...found],
+        highlightSegs: [ev.seg, ev.seg2],
+        pseudoLine: 14,
+        eventType: 'INTERSECTION',
+        crossPanel: {s1:ev.seg, s2:ev.seg2, intersects:true, pt:ev.pt},
+        intPt: ev.pt
+      });
+    }
+  }
+
+  // Final step
+  steps.push({
+    type:'done',
+    desc:`Sweep complete! Found ${found.length} intersection(s) among ${segments.length} segments. Total cross-product tests: ${cmpCount}. Algorithm is O((n+k) log n) = O((${segments.length}+${found.length}) log ${segments.length}).`,
+    sweepX: null,
+    activeSegs: [],
+    foundIntersections: [...found],
+    highlightSegs: [],
+    pseudoLine: 15,
+    crossPanel: null
+  });
+
+  document.getElementById('step-display').textContent = `0 / ${steps.length}`;
+  document.getElementById('btn-step').disabled = false;
+  document.getElementById('btn-play').disabled = false;
+  document.getElementById('btn-reset').disabled = false;
+  document.getElementById('btn-build').disabled = true;
+  setStatus('ready');
+  document.getElementById('step-explain').textContent = 'Steps built! Press Step or Play to animate the sweep.';
+  renderStep(0, true);
+}
+
+// ========================================================
+// RENDERING
+// ========================================================
+function svgEl(tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  return el;
+}
+
+function renderGrid() {
+  const g = document.getElementById('grid-layer');
+  g.innerHTML = '';
+  for (let i=0;i<=10;i++) {
+    const {sx} = toSVG(i*10,0), {sy} = toSVG(0,i*10);
+    g.appendChild(svgEl('line',{x1:sx,y1:PAD,x2:sx,y2:SVG_H-PAD,stroke:'#fff',opacity:'0.15'}));
+    g.appendChild(svgEl('line',{x1:PAD,y1:sy,x2:SVG_W-PAD,y2:sy,stroke:'#fff',opacity:'0.15'}));
+  }
+}
+
+function renderSegments(segs, step, highlightIds) {
+  const sl = document.getElementById('seg-layer');
+  sl.innerHTML = '';
+  const ll = document.getElementById('label-layer');
+  // keep labels separate — clear non-sweep labels
+  for (const seg of segs) {
+    const {sx:x1s,sy:y1s} = toSVG(seg.x1,seg.y1);
+    const {sx:x2s,sy:y2s} = toSVG(seg.x2,seg.y2);
+    const isHighlight = highlightIds.some(h=>h.id===seg.id);
+    const line = svgEl('line',{
+      x1:x1s,y1:y1s,x2:x2s,y2:y2s,
+      stroke: isHighlight ? '#4ade80' : seg.color,
+      'stroke-width': isHighlight ? 3.5 : 2,
+      opacity: isHighlight ? 1 : 0.55,
+      'stroke-linecap':'round'
+    });
+    if (isHighlight) {
+      line.style.filter = 'drop-shadow(0 0 6px #4ade80)';
+    }
+    sl.appendChild(line);
+    // endpoint dots
+    [toSVG(seg.x1,seg.y1),toSVG(seg.x2,seg.y2)].forEach(({sx,sy})=>{
+      sl.appendChild(svgEl('circle',{cx:sx,cy:sy,r:4,fill:seg.color,opacity:isHighlight?1:0.6}));
+    });
+    // label
+    const {sx:mx,sy:my} = toSVG((seg.x1+seg.x2)/2,(seg.y1+seg.y2)/2);
+    const txt = svgEl('text',{x:mx,y:my-8,'font-size':'11','font-family':'JetBrains Mono,monospace',
+      fill:isHighlight?'#4ade80':seg.color,opacity:isHighlight?1:0.7,'font-weight':isHighlight?'700':'400',
+      'text-anchor':'middle'});
+    txt.textContent = `S${seg.id+1}`;
+    sl.appendChild(txt);
+  }
+}
+
+function renderIntersections(pts, newPt) {
+  const il = document.getElementById('intersection-layer');
+  il.innerHTML = '';
+  for (const pt of pts) {
+    const {sx,sy} = toSVG(pt.x,pt.y);
+    const isNew = newPt && Math.abs(pt.x-newPt.x)<0.1 && Math.abs(pt.y-newPt.y)<0.1;
+    const circ = svgEl('circle',{cx:sx,cy:sy,r:isNew?8:6,fill:'#f87171',opacity:isNew?1:0.75});
+    circ.style.filter = `drop-shadow(0 0 ${isNew?10:5}px #f87171)`;
+    il.appendChild(circ);
+    const ring = svgEl('circle',{cx:sx,cy:sy,r:isNew?13:10,fill:'none',stroke:'#f87171',
+      'stroke-width':isNew?2:1,opacity:isNew?0.5:0.25});
+    il.appendChild(ring);
+  }
+}
+
+function renderSweepLine(sweepX) {
+  const sl = document.getElementById('sweep-layer');
+  sl.innerHTML = '';
+  if (sweepX === null) return;
+  const {sx} = toSVG(sweepX, 0);
+  const line = svgEl('line',{x1:sx,y1:PAD-10,x2:sx,y2:SVG_H-PAD+10,
+    stroke:'#fbbf24','stroke-width':2,opacity:0.85,'stroke-dasharray':'6,4'});
+  line.style.filter='drop-shadow(0 0 8px #fbbf24)';
+  sl.appendChild(line);
+  // Arrow at top
+  sl.appendChild(svgEl('polygon',{
+    points:`${sx-6},${PAD-10} ${sx+6},${PAD-10} ${sx},${PAD-20}`,
+    fill:'#fbbf24',opacity:0.8}));
+  // label
+  const txt = svgEl('text',{x:sx,y:SVG_H-PAD+22,'font-size':'10','font-family':'JetBrains Mono,monospace',
+    fill:'#fbbf24','text-anchor':'middle',opacity:0.9});
+  txt.textContent = `x=${sweepX.toFixed(1)}`;
+  sl.appendChild(txt);
+  document.getElementById('sweep-x-label').textContent = `Sweep X: ${sweepX.toFixed(1)}`;
+}
+
+function renderStep(idx, isFirst) {
+  if (idx < 0 || idx >= steps.length) return;
+  currentStep = idx;
+  const s = steps[idx];
+
+  renderGrid();
+  renderSegments(segments, idx, s.highlightSegs || []);
+  renderIntersections(s.foundIntersections || [], s.intPt || null);
+  renderSweepLine(s.sweepX);
+
+  // Active segment list
+  updateActiveSegList(s.activeSegs || []);
+
+  // Pseudo highlight
+  for (let i=0;i<16;i++) {
+    const el = document.getElementById(`pl-${i}`);
+    if (el) el.classList.toggle('active', i===s.pseudoLine);
+  }
+
+  // Explanation
+  document.getElementById('step-explain').textContent = s.desc || '';
+
+  // Event type label
+  document.getElementById('event-type-label').textContent = s.eventType ? `Event: ${s.eventType}` : 'Event: —';
+
+  // Cross panel
+  if (s.crossPanel) {
+    const {s1,s2,intersects,pt} = s.crossPanel;
+    document.getElementById('cross-panel').style.display='block';
+    const cross1 = cross(s1.x1,s1.y1,s1.x2,s1.y2,s2.x1,s2.y1).toFixed(2);
+    const cross2 = cross(s1.x1,s1.y1,s1.x2,s1.y2,s2.x2,s2.y2).toFixed(2);
+    const cross3 = cross(s2.x1,s2.y1,s2.x2,s2.y2,s1.x1,s1.y1).toFixed(2);
+    const cross4 = cross(s2.x1,s2.y1,s2.x2,s2.y2,s1.x2,s1.y2).toFixed(2);
+    document.getElementById('cross-formula').innerHTML =
+      `<span style="color:var(--accent)">S${s1.id+1}</span>: (${s1.x1},${s1.y1})→(${s1.x2},${s1.y2})&nbsp;&nbsp;
+       <span style="color:var(--purple)">S${s2.id+1}</span>: (${s2.x1},${s2.y1})→(${s2.x2},${s2.y2})<br>
+       <span style="color:var(--muted)">d1 = cross(S${s2.id+1}, A of S${s1.id+1}) = ${cross1}</span><br>
+       <span style="color:var(--muted)">d2 = cross(S${s2.id+1}, B of S${s1.id+1}) = ${cross2}</span><br>
+       <span style="color:var(--muted)">d3 = cross(S${s1.id+1}, C of S${s2.id+1}) = ${cross3}</span><br>
+       <span style="color:var(--muted)">d4 = cross(S${s1.id+1}, D of S${s2.id+1}) = ${cross4}</span>`;
+    const tag = document.getElementById('cross-result-tag');
+    if (intersects) {
+      tag.textContent = '✅ INTERSECT';
+      tag.className = 'tag tag-green';
+      document.getElementById('cross-conclusion').innerHTML =
+        `Signs of (d1,d2) differ AND signs of (d3,d4) differ → segments <strong style="color:var(--green)">DO intersect</strong>${pt?` at (${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`:''}.`;
+    } else {
+      tag.textContent = '❌ No Intersection';
+      tag.className = 'tag tag-orange';
+      document.getElementById('cross-conclusion').innerHTML =
+        `Signs do <em>not</em> straddle each other → segments <strong style="color:var(--orange)">do NOT intersect</strong>.`;
+    }
+  } else {
+    document.getElementById('cross-panel').style.display='none';
+  }
+
+  // Counters
+  document.getElementById('cnt-k').textContent = (s.foundIntersections||[]).length;
+  document.getElementById('cnt-cmp').textContent = cmpCount;
+  document.getElementById('cnt-events').textContent = eventsProcessed;
+
+  // Step display
+  document.getElementById('step-display').textContent = `${idx+1} / ${steps.length}`;
+
+  // Status
+  if (s.type==='done') {
+    setStatus('done');
+    stopPlay();
+  }
+
+  // History
+  addHistoryRow(s);
+}
+
+function updateActiveSegList(active) {
+  const el = document.getElementById('active-seg-list');
+  if (!active.length) {
+    el.innerHTML = '<span style="font-size:0.72rem;color:var(--muted);font-family:\'JetBrains Mono\',monospace;">No active segments.</span>';
+    return;
+  }
+  el.innerHTML = active.map(s=>`
+    <div class="active-seg-item">
+      <div class="active-seg-swatch" style="background:${s.color};"></div>
+      <span style="color:${s.color};font-weight:700;">S${s.id+1}</span>
+      <span style="color:var(--muted);">(${s.x1},${s.y1})→(${s.x2},${s.y2})</span>
+    </div>
+  `).join('');
+}
+
+const historyRows = [];
+function addHistoryRow(s) {
+  if (!s.sweepX && s.type!=='done') return;
+  const tbody = document.getElementById('history-tbody');
+  const rowNum = historyRows.length + 1;
+  const typeColors = {start:'var(--green)',end:'var(--orange)',intersection:'var(--red)',check:'var(--accent)',done:'var(--purple)'};
+  const color = typeColors[s.type] || 'var(--muted)';
+  const tr = document.createElement('tr');
+  tr.className = 'highlight-row';
+  tr.innerHTML = `<td style="color:var(--muted)">${rowNum}</td>
+    <td style="color:var(--accent)">${s.sweepX!=null?s.sweepX.toFixed(1):'—'}</td>
+    <td style="color:${color};font-weight:700;">${(s.type||'').toUpperCase()}</td>
+    <td style="color:var(--text)">${(s.highlightSegs||[]).map(x=>`S${x.id+1}`).join(', ')||'—'}</td>
+    <td style="color:${color}">${s.type==='intersection'?'✅ Found':'—'}</td>`;
+  setTimeout(()=>tr.classList.remove('highlight-row'),800);
+  historyRows.push(tr);
+  tbody.appendChild(tr);
+  tr.scrollIntoView({block:'nearest'});
+}
+
+// ========================================================
+// PLAYBACK CONTROLS
+// ========================================================
+function stepForward() {
+  if (currentStep < steps.length - 1) {
+    renderStep(currentStep + 1, false);
+    setStatus('paused');
+  }
+}
+
+function getDelay() {
+  const val = parseInt(document.getElementById('speed-slider').value);
+  const speeds = [4000,2000,1200,800,500,300,150,80];
+  return speeds[val-1] || 800;
+}
+
+function playPause() {
+  if (playing) {
+    stopPlay();
+    setStatus('paused');
+    document.getElementById('btn-play').textContent = 'Play ▶';
+  } else {
+    if (currentStep >= steps.length - 1) resetStepOnly();
+    playing = true;
+    setStatus('playing');
+    document.getElementById('btn-play').textContent = 'Pause ⏸';
+    scheduleNext();
+  }
+}
+
+function scheduleNext() {
+  if (!playing) return;
+  if (currentStep >= steps.length - 1) { stopPlay(); setStatus('done'); return; }
+  playTimer = setTimeout(()=>{
+    renderStep(currentStep+1, false);
+    scheduleNext();
+  }, getDelay());
+}
+
+function stopPlay() {
+  playing = false;
+  clearTimeout(playTimer);
+  document.getElementById('btn-play').textContent = 'Play ▶';
+}
+
+function resetStepOnly() {
+  currentStep = -1;
+  historyRows.length = 0;
+  document.getElementById('history-tbody').innerHTML = '';
+  eventsProcessed = 0;
+  intersectionsFound = 0;
+  cmpCount = 0;
+  document.getElementById('cnt-k').textContent = '0';
+  document.getElementById('cnt-cmp').textContent = '0';
+  document.getElementById('cnt-events').textContent = '0';
+}
+
+function resetViz() {
+  stopPlay();
+  steps = [];
+  resetStepOnly();
+  document.getElementById('step-display').textContent = '0 / 0';
+  document.getElementById('step-explain').textContent = 'Press "Build Steps" to run the sweep line.';
+  setStatus('idle');
+  document.getElementById('btn-step').disabled = true;
+  document.getElementById('btn-play').disabled = true;
+  document.getElementById('btn-build').disabled = false;
+  document.getElementById('seg-layer').innerHTML = '';
+  document.getElementById('intersection-layer').innerHTML = '';
+  document.getElementById('sweep-layer').innerHTML = '';
+  document.getElementById('cross-panel').style.display = 'none';
+  document.getElementById('active-seg-list').innerHTML = '<span style="font-size:0.72rem;color:var(--muted);font-family:\'JetBrains Mono\',monospace;">No active segments yet.</span>';
+  document.getElementById('sweep-x-label').textContent = 'Sweep X: —';
+  document.getElementById('event-type-label').textContent = 'Event: —';
+  for (let i=0;i<16;i++) {
+    const el = document.getElementById(`pl-${i}`);
+    if (el) el.classList.remove('active');
+  }
+  updateActiveSegList([]);
+  if (segments.length) renderSegments(segments, -1, []);
+  renderGrid();
+}
+
+function setStatus(s) {
+  const badge = document.getElementById('status-badge');
+  badge.className = 'status-badge status-'+s;
+  badge.textContent = s.toUpperCase();
+}
+
+// ========================================================
+// SPEED SLIDER
+// ========================================================
+document.getElementById('speed-slider').addEventListener('input', function() {
+  const speeds = [0.25,0.5,0.75,1,1.5,2,3,4];
+  document.getElementById('speed-val').textContent = speeds[this.value-1]+'×';
+});
+
+// ========================================================
+// DRAW MODE
+// ========================================================
+function toggleDrawMode() {
+  drawMode = !drawMode;
+  const btn = document.getElementById('draw-btn');
+  const hint = document.getElementById('draw-hint');
+  if (drawMode) {
+    btn.textContent = '✖ Exit Draw';
+    btn.style.borderColor = 'var(--yellow)';
+    btn.style.color = 'var(--yellow)';
+    hint.style.display = 'block';
+    drawSegments = [...segments];
+    drawStart = null;
+    document.getElementById('viz-svg').style.cursor = 'crosshair';
+  } else {
+    btn.textContent = '🖊 Draw Mode';
+    btn.style.borderColor = '';
+    btn.style.color = '';
+    hint.style.display = 'none';
+    document.getElementById('viz-svg').style.cursor = '';
+    drawStart = null;
+    if (drawSegments.length > 0) {
+      segments = drawSegments;
+      document.getElementById('seg-input').value = segments.map(s=>`${s.x1},${s.y1},${s.x2},${s.y2}`).join('\n');
+      document.getElementById('cnt-n').textContent = segments.length;
+      renderSegments(segments, -1, []);
+    }
+  }
+}
+
+document.getElementById('viz-svg').addEventListener('click', function(e) {
+  if (!drawMode) return;
+  const rect = this.getBoundingClientRect();
+  const scaleX = SVG_W / rect.width;
+  const scaleY = SVG_H / rect.height;
+  const svgX = (e.clientX - rect.left) * scaleX;
+  const svgY = (e.clientY - rect.top) * scaleY;
+  // Convert to data coords
+  const dataX = Math.round(((svgX - PAD) / (SVG_W - 2*PAD)) * 100);
+  const dataY = Math.round((1 - (svgY - PAD) / (SVG_H - 2*PAD)) * 100);
+  const cx = Math.max(0, Math.min(100, dataX));
+  const cy = Math.max(0, Math.min(100, dataY));
+
+  if (!drawStart) {
+    drawStart = {x:cx, y:cy};
+    // Show dot
+    const {sx,sy} = toSVG(cx,cy);
+    const tmpDot = svgEl('circle',{cx:sx,cy:sy,r:5,fill:'#fbbf24',id:'draw-tmp-dot'});
+    tmpDot.style.filter='drop-shadow(0 0 6px #fbbf24)';
+    document.getElementById('seg-layer').appendChild(tmpDot);
+  } else {
+    const id = drawSegments.length;
+    drawSegments.push({x1:drawStart.x,y1:drawStart.y,x2:cx,y2:cy,id,color:COLORS[id%COLORS.length]});
+    document.getElementById('draw-tmp-dot') && document.getElementById('draw-tmp-dot').remove();
+    drawStart = null;
+    renderSegments(drawSegments, -1, []);
+    document.getElementById('hint-draw-count') && (document.getElementById('hint-draw-count').textContent = drawSegments.length);
+  }
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key==='Escape' && drawMode) toggleDrawMode();
+});
+
+// ========================================================
+// INIT
+// ========================================================
+renderGrid();
+loadPreset('simple');
+</script>
+</body>
+</html>
